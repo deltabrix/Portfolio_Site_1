@@ -1,0 +1,53 @@
+:root {
+  font-family: Arial, Helvetica, sans-serif;
+  background: #184856;
+  -webkit-font-smoothing: antialiased;
+}
+* {box-sizing: border-box}
+body {margin: 0; overflow: hidden}
+#adventure {
+  position: relative;
+  width: 100%;
+  height: 100svh;
+  overflow: hidden;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+#world {display: block; width: 100%; height: 100%}
+#world:focus-visible {outline: 2px solid #f5d6a1; outline-offset: -2px}
+.hud {
+  position: absolute;
+  top: max(20px, env(safe-area-inset-top));
+  right: max(4.5%, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  pointer-events: none;
+}
+.icon-button, .score {
+  height: 44px;
+  background: #263b4a97;
+  color: #fff4dd;
+  border: 1px solid #f5e8d459;
+  border-radius: 30px;
+  box-shadow: 0 3px 15px #4037290e;
+}
+.icon-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  padding: 0;
+  cursor: pointer;
+  pointer-events: auto;
+  -webkit-tap-highlight-color: transparent;
+}
+.icon-button:focus-visible {outline: 3px solid #f5d6a1; outline-offset: 3px}
+@media (hover: hover) {.icon-button:hover {background: #263b4ac4}}
+.icon-button svg {width: 19px; height: 19px}
+.sound-wave, .sound-on .sound-off {display: none}
+.sound-on .sound-wave {display: block}
+.score {display: flex; align-items: center; padding: 0 15px; gap: 9px}
+.score span {font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase}
+.score output {font-family: Georgia, 'Times New Roman', serif; font-size: 25px; line-height: 1; font-variant-numeric: tabular-nums}
+@media (max-height: 520px) {.hud {top: max(12px, env(safe-area-inset-top))}}

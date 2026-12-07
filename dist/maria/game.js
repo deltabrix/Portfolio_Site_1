@@ -1,0 +1,226 @@
+/* Maria’s Adventure — touch, flight and the journey clock. */
+(() => {
+  'use strict';
+  const $ = id => document.getElementById(id);
+  const canvas = $('world');
+  const ctx = canvas.getContext('2d', {alpha: false});
+  const root = $('adventure');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const pointers = new Set(), keys = new Set();
+  const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+  const smooth = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
+  const startAltitude = -710;
+  const state = {
+    mode: 'playing', altitude: startAltitude, camera: startAltitude, minAltitude: -1450, maxAltitude: 480,
+    velocity: 0, travel: 0, time: 0,
+    air: false, wings: 0, mount: 0, bite: 0, held: false, sound: true,
+    width: 0, height: 0, scale: 1, clothPhase: 0, hairPhase: 0, elapsed: 0, splashAge: 1, splashOffset: 0, splashTravel: 0,
+  };
+  const music = $('bgm');
+  music.volume = .6;
+  let effects;
+  let audioUnlocked = false;
+  let playRequest = 0;
+  let lastTime = null;
+  function resize() {
+    const {width, height} = root.getBoundingClientRect();
+    const dpr = Math.min(devicePixelRatio || 1, 1.75);
+    state.scale = Math.max(.48, height / 760);
+    state.width = width / state.scale;
+    state.height = height / state.scale;
+    canvas.width = Math.round(width * dpr);
+    canvas.height = Math.round(height * dpr);
+    ctx.setTransform(state.scale * dpr, 0, 0, state.scale * dpr, 0, 0);
+  }
+
+  function surfaceY() {
+    return state.height * .5 + state.camera;
+  }
+  function clearInput() {
+    pointers.clear(); keys.clear();
+    state.held = false;
+  }
+
+  function update(dt) {
+    state.time += dt;
+    // Advance a single playhead across the waterline so wet fabric gradually
+    // picks up the breeze. A frame change never changes the character anchor.
+    const wind = state.wings;
+    const cadence = .73 + .22 * wind + .06 * Math.min(1, Math.abs(state.velocity) / 131);
+    state.clothPhase = (state.clothPhase + dt * cadence) % 1;
+    // Loose hair follows a separate clock, with more drag underwater.
+    state.hairPhase = (state.hairPhase + dt * (.76 + .38 * wind)) % 1;
+    // Keep the faster pace of the previous descent throughout the journey.
+    const speed = clamp(state.width * .45, 255, 635) * (reducedMotion ? .62 : 1);
+    const first = state.elapsed === 0;
+    state.travel += dt * speed;
+    state.elapsed += dt;
+    let targetSpeed = state.held ? 131 : -61;
+    targetSpeed = clamp(targetSpeed, (state.minAltitude - state.altitude) * 2, (state.maxAltitude - state.altitude) * 2);
+    state.velocity = smooth(state.velocity, targetSpeed, 4, dt);
+    state.altitude = clamp(state.altitude + state.velocity * dt, state.minAltitude, state.maxAltitude);
+    const wasAir = state.air;
+    const localHeight = state.altitude + JourneyEnvironment.wave(state.width * (state.width < state.height ? .36 : .34), state);
+    if (localHeight > 8) state.air = true;
+    if (localHeight < -8) state.air = false;
+    if (wasAir !== state.air) {
+      state.splashAge = 0;
+      state.splashTravel = state.travel;
+      const shorePose = JourneyArt.pose(state, surfaceY());
+      state.splashOffset = shorePose.turtleX * shorePose.size;
+      chime(state.air);
+    }
+    // One reversible timeline lets a quick dip interrupt the hop without a snap.
+    state.mount = clamp(state.mount + dt * (state.air ? 1 / .98 : -1 / .78), 0, 1);
+    state.wings = smooth(state.wings, state.air ? 1 : 0, 4.7, dt);
+    state.bite = Math.max(0, state.bite - 4.4 * dt);
+    state.splashAge += dt;
+    state.camera = smooth(state.camera, state.altitude, 2.45, dt);
+    const surface = surfaceY();
+    JourneyTreats.update(dt, state, JourneyArt.pose(state, surface), surface, speed, first);
+  }
+
+  function render() {
+    const surface = surfaceY();
+    const pose = JourneyArt.pose(state, surface);
+    JourneyEnvironment.background(ctx, state, surface);
+    JourneyEnvironment.foreground(ctx, state, surface);
+    JourneyParticles.draw(ctx, state, surface, reducedMotion);
+    JourneyArt.wake(ctx, state, pose, surface);
+    JourneyTreats.draw(ctx, state, pose, surface);
+    JourneyArt.characters(ctx, state, pose, reducedMotion, surface);
+    JourneyEnvironment.surfaceFinish(ctx, state, surface);
+  }
+  function frame(ms) {
+    const dt = lastTime === null ? 0 : clamp((ms - lastTime) / 1000, 0, .25);
+    lastTime = ms;
+    if (state.mode === 'playing' && !document.hidden) {
+      // A slow paint at the waterline still covers the full elapsed distance.
+      // Short physics steps keep the turtle and pickups in contact on that frame.
+      const steps = Math.ceil(dt / .05);
+      for (let i = 0; i < steps; i++) update(dt / steps);
+      render();
+    }
+    requestAnimationFrame(frame);
+  }
+
+  function syncInput() {
+    state.held = pointers.size > 0 || keys.size > 0;
+  }
+
+  function setForeground(active) {
+    const next = active && !document.hidden ? 'playing' : 'suspended';
+    if (state.mode === next) return;
+    state.mode = next;
+    lastTime = null;
+    clearInput();
+    syncAudio();
+  }
+
+  function unlockAudio() {
+    audioUnlocked = true;
+    syncAudio();
+  }
+
+  root.addEventListener('pointerdown', e => {
+    if (e.target.closest('button') || (e.pointerType === 'mouse' && e.button !== 0)) return;
+    if (document.hidden) return;
+    setForeground(true);
+    e.preventDefault();
+    canvas.focus({preventScroll: true});
+    pointers.add(e.pointerId);
+    syncInput();
+    unlockAudio();
+    try { root.setPointerCapture(e.pointerId); } catch {}
+  });
+
+  function release(e) {
+    const wasHeld = pointers.delete(e.pointerId);
+    syncInput();
+    // Touch browsers can grant media activation at the end of the first tap.
+    if (wasHeld && e.type === 'pointerup') syncAudio();
+  }
+  window.addEventListener('pointerup', release);
+  window.addEventListener('pointercancel', release);
+  root.addEventListener('lostpointercapture', release);
+
+  document.addEventListener('keydown', e => {
+    if (e.code !== 'Space' && e.code !== 'ArrowUp') return;
+    if (document.hidden || (e.code === 'Space' && e.target.closest('button'))) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    setForeground(true);
+    keys.add(e.code);
+    syncInput();
+    unlockAudio();
+  });
+  document.addEventListener('keyup', e => {
+    if (keys.delete(e.code)) syncInput();
+  });
+
+  window.addEventListener('blur', () => setForeground(false));
+  window.addEventListener('focus', () => setForeground(true));
+  window.addEventListener('pagehide', () => setForeground(false));
+  window.addEventListener('pageshow', () => setForeground(true));
+  document.addEventListener('visibilitychange', () => setForeground(!document.hidden));
+  root.addEventListener('contextmenu', e => e.preventDefault());
+  window.addEventListener('resize', () => { resize(); render(); });
+
+  function syncSoundButton() {
+    const button = $('sound');
+    const label = state.sound ? 'Mute sound' : 'Unmute sound';
+    button.classList.toggle('sound-on', state.sound);
+    button.setAttribute('aria-pressed', String(state.sound));
+    button.setAttribute('aria-label', label);
+    button.title = label;
+  }
+
+  function syncAudio() {
+    if (!audioUnlocked || !state.sound || state.mode !== 'playing' || document.hidden) {
+      playRequest++;
+      music.pause();
+      if (effects && effects.state !== 'closed') effects.suspend().catch(() => {});
+      return;
+    }
+
+    if (music.paused) {
+      const request = ++playRequest;
+      music.play().catch(error => {
+        if (request !== playRequest || error.name === 'AbortError' || error.name === 'NotAllowedError') return;
+        state.sound = false;
+        syncSoundButton();
+        syncAudio();
+        console.warn('Background music could not play.', error);
+      });
+    }
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!effects && AudioCtx) {
+      try { effects = new AudioCtx(); } catch { return; }
+    }
+    if (effects?.state === 'suspended') effects.resume().catch(() => {});
+  }
+  function chime(up) {
+    if (!state.sound || effects?.state !== 'running') return;
+    const ac = effects;
+    [0,.18,.38].forEach((delay,i)=>{
+      const o=ac.createOscillator(),g=ac.createGain(),at=ac.currentTime+delay;
+      o.frequency.value=(up?[523.25,659.25,783.99]:[659.25,523.25,392])[i];
+      g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.056,at+.02);g.gain.exponentialRampToValueAtTime(.001,at+1.3);
+      o.connect(g);g.connect(ac.destination);o.start(at);o.stop(at+1.4);
+    });
+  }
+  $('sound').addEventListener('click', () => {
+    state.sound = !state.sound;
+    syncSoundButton();
+    if (state.sound) unlockAudio();
+    else syncAudio();
+  });
+
+  resize();
+  JourneyTreats.reset();
+  render();
+  JourneyArt.ready.then(() => root.classList.add('art-ready')).catch(error => console.error(error)).then(() => {
+    render();
+    requestAnimationFrame(frame);
+  });
+})();
