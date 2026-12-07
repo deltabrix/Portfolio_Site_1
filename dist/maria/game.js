@@ -12,7 +12,7 @@
   const startAltitude = -710;
   const chewDuration = .52;
   const state = {
-    mode: 'playing', altitude: startAltitude, camera: startAltitude, minAltitude: -1450, maxAltitude: 480,
+    mode: 'opening', altitude: startAltitude, camera: startAltitude, minAltitude: -1450, maxAltitude: 480,
     velocity: 0, travel: 0, time: 0,
     air: false, wings: 0, mount: 0, bite: 0, held: false, sound: true,
     width: 0, height: 0, scale: 1, clothPhase: 0, hairPhase: 0, elapsed: 0, splashAge: 1, splashOffset: 0, splashTravel: 0,
@@ -20,10 +20,10 @@
   const music = $('bgm');
   const letter = $('birthday-letter');
   const envelope = $('birthday-envelope');
-  music.volume = .54;
   let effects;
   let effectsOutput;
-  let audioUnlocked = false;
+  let foreground = !document.hidden;
+  let openingAudioInterrupted = false;
   let playRequest = 0;
   let lastTime = null;
   function resize() {
@@ -113,7 +113,15 @@
   }
 
   function setForeground(active) {
-    const next = active && !document.hidden ? 'playing' : 'suspended';
+    foreground = active && !document.hidden;
+    if (state.mode === 'opening') {
+      if (!foreground && !music.paused) {
+        openingAudioInterrupted = true;
+        music.pause();
+      }
+      return;
+    }
+    const next = foreground ? 'playing' : 'suspended';
     if (state.mode === next) return;
     state.mode = next;
     lastTime = null;
@@ -121,12 +129,8 @@
     syncAudio();
   }
 
-  function unlockAudio() {
-    audioUnlocked = true;
-    syncAudio();
-  }
-
   root.addEventListener('pointerdown', e => {
+    if (state.mode === 'opening') return;
     if (e.target.closest('button') || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (document.hidden || letter.open) return;
     setForeground(true);
@@ -134,7 +138,7 @@
     canvas.focus({preventScroll: true});
     pointers.add(e.pointerId);
     syncInput();
-    unlockAudio();
+    syncAudio();
     try { root.setPointerCapture(e.pointerId); } catch {}
   });
 
@@ -149,6 +153,7 @@
   root.addEventListener('lostpointercapture', release);
 
   document.addEventListener('keydown', e => {
+    if (state.mode === 'opening') return;
     if (e.code !== 'Space' && e.code !== 'ArrowUp') return;
     if (document.hidden || letter.open || (e.code === 'Space' && e.target.closest('button'))) return;
     e.preventDefault();
@@ -156,7 +161,7 @@
     setForeground(true);
     keys.add(e.code);
     syncInput();
-    unlockAudio();
+    syncAudio();
   });
   document.addEventListener('keyup', e => {
     if (keys.delete(e.code)) syncInput();
@@ -168,7 +173,10 @@
   window.addEventListener('pageshow', () => setForeground(true));
   document.addEventListener('visibilitychange', () => setForeground(!document.hidden));
   root.addEventListener('contextmenu', e => e.preventDefault());
-  window.addEventListener('resize', () => { resize(); render(); });
+  window.addEventListener('resize', () => {
+    resize();
+    if (state.mode !== 'opening') render();
+  });
 
   function syncSoundButton() {
     const button = $('sound');
@@ -180,7 +188,7 @@
   }
 
   function syncAudio() {
-    if (!audioUnlocked || !state.sound || state.mode !== 'playing' || document.hidden) {
+    if (!state.sound || state.mode !== 'playing' || document.hidden) {
       playRequest++;
       music.pause();
       if (effects && effects.state !== 'closed') effects.suspend().catch(() => {});
@@ -197,6 +205,9 @@
         console.warn('Background music could not play.', error);
       });
     }
+    resumeEffects();
+  }
+  function resumeEffects() {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!effects && AudioCtx) {
       try {
@@ -246,8 +257,7 @@
   $('sound').addEventListener('click', () => {
     state.sound = !state.sound;
     syncSoundButton();
-    if (state.sound) unlockAudio();
-    else syncAudio();
+    syncAudio();
   });
 
   envelope.addEventListener('click', () => {
@@ -255,7 +265,7 @@
     clearInput();
     letter.showModal();
     envelope.classList.add('is-read');
-    unlockAudio();
+    syncAudio();
     BirthdayConfetti.start($('birthday-confetti'));
   });
   $('birthday-close').addEventListener('click', () => letter.close());
@@ -271,9 +281,28 @@
 
   resize();
   JourneyTreats.reset();
-  render();
-  JourneyArt.ready.then(() => root.classList.add('art-ready')).catch(error => console.error(error)).then(() => {
+  const spritesReady = JourneyArt.ready.catch(error => console.error(error));
+  beachStart.then(async ({playback}) => {
+    if (foreground) resumeEffects();
+    // On slow connections keep the painting visible until the music starts.
+    // If the track is unreachable, allow a silent start and a manual retry.
+    let timer;
+    const timeout = new Promise(resolve => { timer = setTimeout(() => resolve(false), 6000); });
+    const musicReady = Promise.race([playback, timeout]).then(playing => {
+      clearTimeout(timer);
+      if (!playing && !openingAudioInterrupted) {
+        music.pause();
+        state.sound = false;
+        syncSoundButton();
+      }
+    });
+    await Promise.all([musicReady, spritesReady]);
+    state.mode = foreground && !document.hidden ? 'playing' : 'suspended';
+    lastTime = null;
     render();
+    root.classList.remove('opening');
+    if (state.mode === 'playing') canvas.focus({preventScroll: true});
+    syncAudio();
     requestAnimationFrame(frame);
   });
 })();

@@ -1,6 +1,6 @@
 :root {
   font-family: Arial, Helvetica, sans-serif;
-  background: #184856;
+  background: #000;
   -webkit-font-smoothing: antialiased;
 }
 * {box-sizing: border-box}
@@ -16,6 +16,38 @@ body {margin: 0; overflow: hidden}
 }
 #world {display: block; width: 100%; height: 100%}
 #world:focus-visible {outline: 2px solid #f5d6a1; outline-offset: -2px}
+#adventure.opening {background: #000}
+#adventure.opening #world,
+#adventure.opening .hud,
+#adventure.opening #birthday-envelope {visibility: hidden}
+#opening {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 0;
+  background: #000;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+#adventure.opening #opening,
+#opening picture, #opening img {display: block}
+#opening picture, #opening img {width: 100%; height: 100%}
+#opening img {object-fit: cover; object-position: center; opacity: 0}
+#opening.opening-picture-ready img {opacity: 1; animation: beach-reveal 1.5s ease-in-out both}
+#opening:focus-visible {outline: 2px solid #fff5d8; outline-offset: -4px}
+@keyframes beach-reveal {from {opacity: 0} to {opacity: 1}}
+@media (prefers-reduced-motion: reduce) {
+  #opening.opening-picture-ready img {animation: none}
+}
 .hud {
   position: absolute;
   top: max(20px, env(safe-area-inset-top));
