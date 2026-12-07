@@ -82,14 +82,15 @@ const JourneyArt = (() => {
   function drawWing(ctx, pose, time, far) {
     if (!art.wing || pose.wings < .012) return;
     ctx.save();
-    // The raised far wing and nearer lowered wing root in opposite shoulder planes.
-    ctx.translate(far ? -11 : -19, far ? -12 : -6);
-    const flap = Math.sin(time * 3.9);
-    ctx.rotate((far ? 1.05 : -.55) + flap * (far ? .14 : .13));
-    const width = 85 * pose.wings;
+    // Both leading feathers rise from the shoulder blades. The far wing
+    // reaches above the shell; the near wing sweeps aft of the turtle's eye.
+    const stroke = Math.sin(time * 3.9);
+    ctx.translate(far ? -15 : -23, far ? -12 : -6);
+    ctx.rotate(far ? 1.23 + .12 * stroke : .52 + .17 * stroke);
+    const width = (far ? 81 : 92) * pose.wings;
     const height = width * art.wing.height / art.wing.width *
-      (far ? .90 : .78) * (1 + .065 * flap);
-    ctx.globalAlpha = far ? .83 : 1;
+      (far ? .90 : .80) * (1 + .065 * stroke);
+    ctx.globalAlpha = far ? .88 : 1;
     ctx.drawImage(art.wing, -width * .985, -height * .875, width, height);
     ctx.restore();
   }
@@ -169,6 +170,8 @@ const JourneyArt = (() => {
     const hairFrame = reducedMotion ? 0 : Math.floor(wrap(s.hairPhase, 1) * 12);
     const maria = p.blend < .36 ? poses.swim : poses.flight;
     drawMaria(ctx, maria, frame);
+    // On landing the turtle sits in front of the far wing and behind the
+    // nearer one throughout the stroke. Its face extends beyond both roots.
     if (p.blend >= .48) drawTurtle();
     // The near tresses stream past the seated turtle, above the coat.
     drawLocks(ctx, maria, hairFrame);

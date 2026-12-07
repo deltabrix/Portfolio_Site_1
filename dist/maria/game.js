@@ -55,7 +55,7 @@
     const first = state.elapsed === 0;
     state.travel += dt * speed;
     state.elapsed += dt;
-    let targetSpeed = state.held ? 131 : -61;
+    let targetSpeed = state.held ? 262 : -61;
     targetSpeed = clamp(targetSpeed, (state.minAltitude - state.altitude) * 2, (state.maxAltitude - state.altitude) * 2);
     state.velocity = smooth(state.velocity, targetSpeed, 4, dt);
     state.altitude = clamp(state.altitude + state.velocity * dt, state.minAltitude, state.maxAltitude);
@@ -77,7 +77,7 @@
     state.splashAge += dt;
     state.camera = smooth(state.camera, state.altitude, 2.45, dt);
     const surface = surfaceY();
-    JourneyTreats.update(dt, state, JourneyArt.pose(state, surface), surface, speed, first);
+    JourneyTreats.update(dt, state, JourneyArt.pose(state, surface), surface, speed, first, playPickupSound);
   }
 
   function render() {
@@ -208,6 +208,31 @@
       g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.056,at+.02);g.gain.exponentialRampToValueAtTime(.001,at+1.3);
       o.connect(g);g.connect(ac.destination);o.start(at);o.stop(at+1.4);
     });
+  }
+
+  function playPickupSound(kind) {
+    if (!state.sound || effects?.state !== 'running' || state.mode !== 'playing') return;
+    const cake = kind === 'cake';
+    const now = effects.currentTime;
+    // Two short bell notes for cake, one rising bubble for kelp.
+    const notes = cake ? [[660, 665, 0, .12], [880, 888, .06, .16]] :
+      [[390, 710, 0, .11]];
+    for (const [from, to, delay, duration] of notes) {
+      const start = now + delay;
+      const tone = effects.createOscillator();
+      const envelope = effects.createGain();
+      tone.type = cake ? 'triangle' : 'sine';
+      tone.frequency.setValueAtTime(from, start);
+      tone.frequency.exponentialRampToValueAtTime(to, start + duration * .75);
+      envelope.gain.setValueAtTime(.0001, start);
+      envelope.gain.exponentialRampToValueAtTime(cake ? .12 : .16, start + .008);
+      envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
+      tone.connect(envelope);
+      envelope.connect(effects.destination);
+      tone.onended = () => { tone.disconnect(); envelope.disconnect(); };
+      tone.start(start);
+      tone.stop(start + duration);
+    }
   }
   $('sound').addEventListener('click', () => {
     state.sound = !state.sound;

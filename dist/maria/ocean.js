@@ -54,49 +54,49 @@ const JourneyOcean = (() => {
 
   const palettes = {
     far: {
-      ground:'#488e9b', deep:'#397a91', sand:'#79aeac', lip:'#8bb9b3',
-      layer:'#5798a2', groove:'#478a98', rock:'#5898a0', face:'#5899a1', shadow:'#488b98',
-      fan:['#65a0a3','#7aaba4'], table:['#609da2','#7bada9','#87b6ac'],
-      finger:['#659caa','#83b1b4'], grass:['#589c9d','#76a9a2'],
-      gold:['#639e9f','#79aaa1','#87b2a8'], rust:['#6aa0a4','#83afa8'],
+      ground:'#3c97a7', deep:'#2c809e', sand:'#71b6b3', lip:'#84c0b8',
+      layer:'#4ca0ad', groove:'#3b92a4', rock:'#4da0ab', face:'#4da2ac', shadow:'#3c93a4',
+      fan:['#5ca8ac','#73b2a9'], table:['#56a5ac','#74b4af','#80bdb0'],
+      finger:['#5ba2b4','#7cb7bb'], grass:['#4ea6a7','#6eb1a8'],
+      gold:['#5aa7a8','#72b1a6','#81b8ab'], rust:['#61a7ad','#7cb6ac'],
     },
     reef: {
-      ground:'#377b85', deep:'#21627b', sand:'#a6beb0', lip:'#d5cfaa',
-      layer:'#65988f', groove:'#336f7a', rock:'#739b89', face:'#578988', shadow:'#376e78',
-      fan:['#b97955','#e7ab6c'], table:['#946b71','#cd9894','#efbf9e'],
-      finger:['#8a728e','#c8a0bd'], grass:['#488781','#77a68b'],
-      gold:['#aa8558','#cea267','#e7be7e'], rust:['#aa7065','#e39071'],
+      ground:'#2b8491', deep:'#136889', sand:'#a2c2af', lip:'#dbd4a4',
+      layer:'#5da094', groove:'#287685', rock:'#6da18a', face:'#50908f', shadow:'#2d7582',
+      fan:['#c87546','#f9ab5a'], table:['#9a656d','#d6918b','#fbbd92'],
+      finger:['#8d6e92','#ce9ac0'], grass:['#3f9089','#70ad8a'],
+      gold:['#b6864c','#dda458','#f7c16e'], rust:['#b4695b','#f48860'],
     },
     near: {
-      ground:'#204e60', deep:'#173d51', sand:'#50847b', lip:'#96a68a',
-      layer:'#346b6e', groove:'#214d5c', rock:'#497a75', face:'#356969', shadow:'#254f5d',
-      fan:['#975c66','#d88b77'], table:['#735d70','#ac7b87','#dba187'],
-      finger:['#70627f','#a892b1'], grass:['#306f6c','#5d8a77'],
-      gold:['#8b7658','#b69564','#d4ac74'], rust:['#995d5b','#cd7864'],
+      ground:'#16526a', deep:'#0e405a', sand:'#488c80', lip:'#95aa86',
+      layer:'#2b7377', groove:'#185165', rock:'#42817b', face:'#2d7171', shadow:'#1d5365',
+      fan:['#a05360','#e78268'], table:['#765a72','#b37483','#e89c7a'],
+      finger:['#705e83','#aa8db6'], grass:['#277875','#569178'],
+      gold:['#937750','#c29758','#e2ae66'], rust:['#a25452','#dd6e54'],
     },
   };
 
   const coldWater = {
     far: {
-      ground:'#3a627a', deep:'#28485f', sand:'#52788a', lip:'#648a94',
-      layer:'#436a7d', groove:'#345b72', rock:'#4b7182', face:'#416679', shadow:'#36596c',
-      fan:['#4c7284','#648591'], table:['#4c7285','#5c7d8c','#698a91'],
-      grass:['#51788a','#638490'], rust:['#56778a','#668994'],
-      finger:['#527887','#71929a'], gold:['#537684','#64848c','#75969c'],
+      ground:'#306484', deep:'#204967', sand:'#4a7b92', lip:'#5d8e9b',
+      layer:'#3a6d86', groove:'#2b5d7b', rock:'#43748a', face:'#396981', shadow:'#2e5b74',
+      fan:['#44758c','#5d8898'], table:['#43758e','#558093','#638e97'],
+      grass:['#487b93','#5c8797'], rust:['#4e7992','#5f8d9b'],
+      finger:['#4a7b8f','#6b96a0'], gold:['#4c798b','#5e8892','#6f9aa2'],
     },
     reef: {
-      ground:'#2e5168', deep:'#233f58', sand:'#71949b', lip:'#88a1a7',
-      layer:'#517585', groove:'#29485e', rock:'#547989', face:'#45687c', shadow:'#304f67',
-      fan:['#627889','#97a1a6'], table:['#5d677b','#88889a','#a2a3a8'],
-      grass:['#517b82','#739292'], rust:['#697584','#a09094'],
-      finger:['#628382','#9eaaa1'], gold:['#6a7990','#9095a4','#aeb3ad'],
+      ground:'#255371', deep:'#1b3f60', sand:'#6b98a1', lip:'#83a4ac',
+      layer:'#49788d', groove:'#214966', rock:'#4c7c91', face:'#3d6a84', shadow:'#28506f',
+      fan:['#5c798f','#95a2a8'], table:['#586680','#85859d','#a1a2a9'],
+      grass:['#4a8089','#6e9797'], rust:['#657588','#a28e93'],
+      finger:['#5d8887','#9caca0'], gold:['#647896','#8d94a7','#adb4ac'],
     },
     near: {
-      ground:'#1c354c', deep:'#172c43', sand:'#48687a', lip:'#71929a',
-      layer:'#345668', groove:'#1a344b', rock:'#426579', face:'#34546c', shadow:'#263e55',
-      fan:['#6c6982','#a494a3'], table:['#625f75','#8e8394','#b1a0a0'],
-      grass:['#526f78','#719095'], rust:['#6e6879','#a28b90'],
-      finger:['#738585','#a8a593'], gold:['#686c85','#9693a4','#b8aea9'],
+      ground:'#153553', deep:'#102c4a', sand:'#406a82', lip:'#6b96a0',
+      layer:'#2c5870', groove:'#133452', rock:'#3a6781', face:'#2c5574', shadow:'#1f3e5c',
+      fan:['#696586','#a692a5'], table:['#605c78','#8f8097','#b49d9d'],
+      grass:['#4c727e','#6c949a'], rust:['#6d657c','#a5888e'],
+      finger:['#708888','#aba790'], gold:['#646989','#9490a7','#baada7'],
     },
   };
 
@@ -733,13 +733,13 @@ const JourneyOcean = (() => {
       for(let x=a;x<=b;x+=12)c.lineTo(x-off,crest(x));
       c.lineTo(b-off,s.height+2);c.closePath();
       const paint=c.createLinearGradient(0,origin-63,0,origin+275);
-      paint.addColorStop(0,band?'rgba(54,104,121,.62)':'rgba(71,133,145,.48)');
-      paint.addColorStop(1,band?'rgba(46,93,114,.07)':'rgba(56,115,136,0)');
+      paint.addColorStop(0,band?'rgba(44,109,131,.62)':'rgba(60,140,156,.48)');
+      paint.addColorStop(1,band?'rgba(36,97,124,.07)':'rgba(44,121,148,0)');
       c.fillStyle=paint;c.fill();
       if(band){
         for(let i=Math.floor((off-140)/150);i<=Math.ceil((off+s.width)/150);i++){
           const x=i*150+32*noise(i*43),w=24+noise(i*61)*76,y=crest(x);
-          polygon(c,'rgba(99,149,153,.21)',[x-off,y,x+w*.33-off,crest(x+w*.33)+1,
+          polygon(c,'rgba(91,156,161,.21)',[x-off,y,x+w*.33-off,crest(x+w*.33)+1,
             x+w-off,crest(x+w)+1,x+w*.45-off,crest(x+w*.45)+6,x+w*.21-off,y+13]);
         }
       }
@@ -767,10 +767,10 @@ const JourneyOcean = (() => {
           if(x< -20||x>w+20||y<0||y>h+10)continue;
           const size=(.63+(band%3)*.23)*(.7+.45*noise(n*2+31));
           c.save();c.translate(x,y);c.scale(size,size);c.rotate(Math.cos(s.time*1.5+n)*.08);
-          const color=band>2?(band%2?'#577f8f':'#426f84'):band===1?'#dcaa72':band===2?'#386f80':'#73a29d';
+          const color=band>2?(band%2?'#4f8397':'#38738e'):band===1?'#ecab62':band===2?'#2d758b':'#6ca9a3';
           c.beginPath();c.moveTo(4,0);c.lineTo(9,Math.sin(s.time*8+n)*1.1-2.9);c.lineTo(8,3.0);c.closePath();c.fillStyle=color;c.fill();
           ellipse(c,0,0,5.5,2.4+(band===1?.7:0),color);
-          if(band===1)ellipse(c,-4,-.45,.65,.65,'#725f58');
+          if(band===1)ellipse(c,-4,-.45,.65,.65,'#765d54');
           c.restore();
         }
       }
@@ -781,9 +781,9 @@ const JourneyOcean = (() => {
     // Stops are absolute world depths. The top of a deep viewport receives
     // light from a shallower water column than its bottom, even at the floor.
     const water=c.createLinearGradient(0,surface-7,0,surface+2110);
-    const stops=[[0,'#c4d6c8'],[.026,'#99ccc1'],[.085,'#67bcb7'],
-      [.19,'#45a5ac'],[.33,'#368c9d'],[.48,'#32768f'],[.63,'#30637f'],
-      [.79,'#2a4f6d'],[1,'#223c57']];
+    const stops=[[0,'#c1d9c6'],[.026,'#91d4c5'],[.085,'#5ac9c2'],
+      [.19,'#36b2bb'],[.33,'#2796ac'],[.48,'#247c9d'],[.63,'#24668b'],
+      [.79,'#205077'],[1,'#1a3c5f']];
     for(const [at,color] of stops)water.addColorStop(at,color);
     c.fillStyle=water;c.fillRect(0,Math.max(0,surface-12),s.width,s.height+15);
     const cold=coldFraction(s,surface);

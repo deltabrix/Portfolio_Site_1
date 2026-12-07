@@ -47,7 +47,31 @@ body {margin: 0; overflow: hidden}
 .icon-button svg {width: 19px; height: 19px}
 .sound-wave, .sound-on .sound-off {display: none}
 .sound-on .sound-wave {display: block}
-.score {display: flex; align-items: center; padding: 0 15px; gap: 9px}
-.score span {font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase}
-.score output {font-family: Georgia, 'Times New Roman', serif; font-size: 25px; line-height: 1; font-variant-numeric: tabular-nums}
+.score {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: auto;
+  min-height: 44px;
+  padding: 4px 14px;
+  border-radius: 16px;
+  background: #263b4ac7;
+  font-variant-numeric: tabular-nums;
+}
+.score-total {display: grid; justify-items: center; gap: 1px}
+.score-total span {font-size: 10px; line-height: 1; letter-spacing: 1px; text-transform: uppercase}
+.score-total output {font-family: Georgia, 'Times New Roman', serif; font-size: 21px; line-height: 1}
+.score-items {
+  display: grid;
+  grid-template-columns: 18px auto max-content;
+  align-items: center;
+  column-gap: 4px;
+  padding-inline-start: 10px;
+  border-inline-start: 1px solid #fff4dd4d;
+  font-size: 12px;
+  line-height: 17px;
+  white-space: nowrap;
+}
+.score-items canvas {width: 18px; height: 18px}
+.score-items output {padding-inline-start: 4px; text-align: right; font-weight: bold}
 @media (max-height: 520px) {.hud {top: max(12px, env(safe-area-inset-top))}}

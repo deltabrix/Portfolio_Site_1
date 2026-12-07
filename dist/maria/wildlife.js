@@ -7,12 +7,12 @@ const JourneyWildlife = (() => {
   const circuit = 8240;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const ink = {
-    orca: '#386d78', orcaLight: '#447783', orcaFin: '#346571',
-    orcaWhite: '#a6c8bf', orcaBelly: '#84afa9', orcaSaddle: '#72a4a5',
-    whale: '#51848a', whaleShade: '#407781', whaleLight: '#87aeaa',
-    whaleCrease: '#477a83', whaleEye: '#365f6b',
-    ray: '#427c83', rayBack: '#538e91', rayShade: '#36737d',
-    rayMark: '#91b5ad', rayLip: '#80a9a3',
+    orca: '#2e7382', orcaLight: '#3b7d8c', orcaFin: '#2b6b7a',
+    orcaWhite: '#a1cdc1', orcaBelly: '#7eb5ae', orcaSaddle: '#6aabad',
+    whale: '#488b93', whaleShade: '#367e8b', whaleLight: '#81b4af',
+    whaleCrease: '#3e808c', whaleEye: '#2e6373',
+    ray: '#38848d', rayBack: '#4a969a', rayShade: '#2b7b88',
+    rayMark: '#8cbab0', rayLip: '#7aafa7',
   };
   const shapes = {};
   function shape(c, colour, path) {
@@ -57,7 +57,7 @@ const JourneyWildlife = (() => {
     shape(c,ink.orcaWhite,'M-60 -7 C-54 -12 -49 -15 -42 -14 C-39 -13 -42 -9 -47 -6 Q-54 -2 -62 -2 Q-64 -3 -60 -7 Z');
     shape(c,ink.orcaSaddle,'M8 -23 Q15 -22 21 -21 Q32 -18 38 -14 C32 -15 28 -14 25 -9 C22 -12 20 -16 17 -17 Q12 -20 8 -23 Z');
     shape(c,ink.orcaFin,'M-34 8 C-31 13 -28 23 -20 31 Q-15 37 -10 36 Q-9 32 -13 25 C-15 18 -16 12 -14 8 Q-23 7 -34 8 Z');
-    oval(c,-66,-.5,1.25,.8,-.25,'#315f6a');
+    oval(c,-66,-.5,1.25,.8,-.25,'#286473');
     c.beginPath();c.moveTo(-81,3);c.quadraticCurveTo(-74,4.3,-68,3.7);
     c.strokeStyle=ink.orcaLight;c.lineWidth=.85;c.stroke();
   }

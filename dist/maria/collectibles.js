@@ -10,6 +10,15 @@ const JourneyTreats = (() => {
   let lastRealm;
   const counts = {kelp: 0, cake: 0};
   const score = () => (counts.kelp + counts.cake) * pointsPerTreat;
+  const totalOutput = document.getElementById('score-value');
+  const kelpOutput = document.getElementById('kelp-count');
+  const cakeOutput = document.getElementById('cake-count');
+
+  function syncScore() {
+    totalOutput.value = String(score());
+    kelpOutput.value = String(counts.kelp);
+    cakeOutput.value = String(counts.cake);
+  }
 
   function silhouette(ctx, color, points) {
     ctx.fillStyle = color;
@@ -71,7 +80,7 @@ const JourneyTreats = (() => {
   function reset() {
     bunches.length = glints.length = 0;
     counts.kelp = counts.cake = 0;
-    document.getElementById('score-value').textContent = '0';
+    syncScore();
     nextBunch = 0;
     lastRealm = false;
   }
@@ -98,7 +107,7 @@ const JourneyTreats = (() => {
     return surface - item.height + 4 * Math.sin(time * 2.2 + item.phase);
   }
 
-  function update(dt, state, pose, surface, speed, first) {
+  function update(dt, state, pose, surface, speed, first, onCollect) {
     nextBunch -= dt;
     if (state.air !== lastRealm) {
       lastRealm = state.air;
@@ -123,7 +132,8 @@ const JourneyTreats = (() => {
         counts[item.kind]++;
         if (item.kind === 'kelp') state.bite = 1;
         glints.push({ahead: item.ahead, height: item.height, age: 0});
-        document.getElementById('score-value').textContent = String(score());
+        syncScore();
+        onCollect?.(item.kind);
       } else if (item.ahead < -pose.x - 24) {
         bunches.splice(i, 1);
       }
@@ -176,6 +186,8 @@ const JourneyTreats = (() => {
 
   for (const kind of ['kelp','cake']) {
     sprites[kind] = makeIcon(kind);
+    const icon = document.getElementById(kind + '-icon');
+    icon.getContext('2d').drawImage(sprites[kind], 10, 10, 76, 76, 0, 0, icon.width, icon.height);
   }
   return {reset, update, draw, counts, score};
 })();
