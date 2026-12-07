@@ -17,6 +17,8 @@
     width: 0, height: 0, scale: 1, clothPhase: 0, hairPhase: 0, elapsed: 0, splashAge: 1, splashOffset: 0, splashTravel: 0,
   };
   const music = $('bgm');
+  const letter = $('birthday-letter');
+  const envelope = $('birthday-envelope');
   music.volume = .6;
   let effects;
   let audioUnlocked = false;
@@ -94,7 +96,7 @@
   function frame(ms) {
     const dt = lastTime === null ? 0 : clamp((ms - lastTime) / 1000, 0, .25);
     lastTime = ms;
-    if (state.mode === 'playing' && !document.hidden) {
+    if (state.mode === 'playing' && !document.hidden && !letter.open) {
       // A slow paint at the waterline still covers the full elapsed distance.
       // Short physics steps keep the turtle and pickups in contact on that frame.
       const steps = Math.ceil(dt / .05);
@@ -124,7 +126,7 @@
 
   root.addEventListener('pointerdown', e => {
     if (e.target.closest('button') || (e.pointerType === 'mouse' && e.button !== 0)) return;
-    if (document.hidden) return;
+    if (document.hidden || letter.open) return;
     setForeground(true);
     e.preventDefault();
     canvas.focus({preventScroll: true});
@@ -146,7 +148,7 @@
 
   document.addEventListener('keydown', e => {
     if (e.code !== 'Space' && e.code !== 'ArrowUp') return;
-    if (document.hidden || (e.code === 'Space' && e.target.closest('button'))) return;
+    if (document.hidden || letter.open || (e.code === 'Space' && e.target.closest('button'))) return;
     e.preventDefault();
     if (e.repeat) return;
     setForeground(true);
@@ -239,6 +241,25 @@
     syncSoundButton();
     if (state.sound) unlockAudio();
     else syncAudio();
+  });
+
+  envelope.addEventListener('click', () => {
+    if (envelope.hidden || letter.open) return;
+    clearInput();
+    letter.showModal();
+    envelope.classList.add('is-read');
+    unlockAudio();
+    BirthdayConfetti.start($('birthday-confetti'));
+  });
+  $('birthday-close').addEventListener('click', () => letter.close());
+  letter.addEventListener('click', event => {
+    if (event.target === letter) letter.close();
+  });
+  letter.addEventListener('close', () => {
+    BirthdayConfetti.stop();
+    clearInput();
+    lastTime = null;
+    envelope.focus({preventScroll: true});
   });
 
   resize();

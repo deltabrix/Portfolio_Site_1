@@ -13,11 +13,13 @@ const JourneyTreats = (() => {
   const totalOutput = document.getElementById('score-value');
   const kelpOutput = document.getElementById('kelp-count');
   const cakeOutput = document.getElementById('cake-count');
+  const envelope = document.getElementById('birthday-envelope');
 
   function syncScore() {
     totalOutput.value = String(score());
     kelpOutput.value = String(counts.kelp);
     cakeOutput.value = String(counts.cake);
+    envelope.hidden = score() <= 100;
   }
 
   function silhouette(ctx, color, points) {
@@ -80,6 +82,7 @@ const JourneyTreats = (() => {
   function reset() {
     bunches.length = glints.length = 0;
     counts.kelp = counts.cake = 0;
+    envelope.classList.remove('is-read');
     syncScore();
     nextBunch = 0;
     lastRealm = false;
