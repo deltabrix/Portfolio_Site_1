@@ -10,6 +10,7 @@
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
   const smooth = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
   const startAltitude = -710;
+  const chewDuration = .52;
   const state = {
     mode: 'playing', altitude: startAltitude, camera: startAltitude, minAltitude: -1450, maxAltitude: 480,
     velocity: 0, travel: 0, time: 0,
@@ -19,8 +20,9 @@
   const music = $('bgm');
   const letter = $('birthday-letter');
   const envelope = $('birthday-envelope');
-  music.volume = .6;
+  music.volume = .54;
   let effects;
+  let effectsOutput;
   let audioUnlocked = false;
   let playRequest = 0;
   let lastTime = null;
@@ -75,7 +77,7 @@
     // One reversible timeline lets a quick dip interrupt the hop without a snap.
     state.mount = clamp(state.mount + dt * (state.air ? 1 / .98 : -1 / .78), 0, 1);
     state.wings = smooth(state.wings, state.air ? 1 : 0, 4.7, dt);
-    state.bite = Math.max(0, state.bite - 4.4 * dt);
+    state.bite = state.air ? 0 : Math.max(0, state.bite - dt / chewDuration);
     state.splashAge += dt;
     state.camera = smooth(state.camera, state.altitude, 2.45, dt);
     const surface = surfaceY();
@@ -197,7 +199,12 @@
     }
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!effects && AudioCtx) {
-      try { effects = new AudioCtx(); } catch { return; }
+      try {
+        effects = new AudioCtx();
+        effectsOutput = effects.createGain();
+        effectsOutput.gain.value = 1.3;
+        effectsOutput.connect(effects.destination);
+      } catch { return; }
     }
     if (effects?.state === 'suspended') effects.resume().catch(() => {});
   }
@@ -208,7 +215,7 @@
       const o=ac.createOscillator(),g=ac.createGain(),at=ac.currentTime+delay;
       o.frequency.value=(up?[523.25,659.25,783.99]:[659.25,523.25,392])[i];
       g.gain.setValueAtTime(0,at);g.gain.linearRampToValueAtTime(.056,at+.02);g.gain.exponentialRampToValueAtTime(.001,at+1.3);
-      o.connect(g);g.connect(ac.destination);o.start(at);o.stop(at+1.4);
+      o.connect(g);g.connect(effectsOutput);o.start(at);o.stop(at+1.4);
     });
   }
 
@@ -230,7 +237,7 @@
       envelope.gain.exponentialRampToValueAtTime(cake ? .12 : .16, start + .008);
       envelope.gain.exponentialRampToValueAtTime(.0001, start + duration);
       tone.connect(envelope);
-      envelope.connect(effects.destination);
+      envelope.connect(effectsOutput);
       tone.onended = () => { tone.disconnect(); envelope.disconnect(); };
       tone.start(start);
       tone.stop(start + duration);

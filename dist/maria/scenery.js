@@ -9,7 +9,7 @@ const JourneyArt = (() => {
     picture.onload = () => { art[name] = picture; resolve(); };
     picture.onerror = () => reject(new Error('Could not load ' + name));
     picture.src = 'art/play/' + name + '.webp';
-  })));
+  }))).then(prepareTurtleJaw);
   const clamp = (n, min, max) => Math.max(min, Math.min(n, max));
   const mix = (a, b, t) => a + (b - a) * t;
   const wrap = (x, period) => ((x % period) + period) % period;
@@ -126,6 +126,86 @@ const JourneyArt = (() => {
     if (hair && body) drawCel(ctx, hair, frame, pose.hair, pose.left, pose.width / body.width);
   }
 
+  // Source-painting coordinates. The mouth seam runs from the cheek under
+  // the eye to the fine hook on the upper beak of the 350 × 215 shell.
+  const jawAngles = [0, .08, .16, .24, .32, .40, .48];
+  const chewCels = [0, 2, 4, 6, 6, 5, 3, 1, 0, 0, 1, 3, 5, 5, 4, 2, 1, 0, 0, 0];
+  const jawBox = { x: 297, y: 58, width: 55, height: 40 };
+  const hinge = { x: 306, y: 74.5 };
+  let jawlessShell;
+  const jaws = [];
+
+  function traceLip(path) {
+    path.moveTo(305, 74.5);
+    path.bezierCurveTo(310, 74.7, 313.1, 71.6, 317.2, 70.4);
+    path.bezierCurveTo(326, 72.5, 332.2, 66.8, 339.6, 65.2);
+    path.bezierCurveTo(342.1, 64.6, 343.3, 62.6, 345.3, 64.7);
+  }
+
+  function jawCanvas(width, height) {
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    return canvas;
+  }
+
+  function prepareTurtleJaw() {
+    const cut = new Path2D();
+    traceLip(cut);
+    cut.lineTo(350, 64.7);
+    cut.lineTo(350, 98);
+    cut.lineTo(299, 98);
+    cut.bezierCurveTo(299, 83, 304, 76, 305, 74.5);
+    cut.closePath();
+    jawlessShell = jawCanvas(art.shell.width, art.shell.height);
+    const fixed = jawlessShell.getContext('2d');
+    fixed.drawImage(art.shell, 0, 0);
+    fixed.globalCompositeOperation = 'destination-out';
+    fixed.fill(cut);
+
+    const lower = jawCanvas(jawBox.width, jawBox.height);
+    const lip = lower.getContext('2d');
+    lip.translate(-jawBox.x, -jawBox.y);
+    lip.clip(cut);
+    lip.drawImage(art.shell, 0, 0);
+    for (const angle of jawAngles.slice(1)) {
+      const cel = jawCanvas(jawBox.width, jawBox.height);
+      const c = cel.getContext('2d');
+      c.translate(-jawBox.x, -jawBox.y);
+      const drop = Math.sin(angle) * 38;
+      // Leave water between the tips. The dark triangular inside of the
+      // mouth finishes behind the hook, with a glimpse of the warm tongue.
+      const inside = c.createLinearGradient(316, 66, 322, 74 + drop * .6);
+      inside.addColorStop(0, '#32251d');
+      inside.addColorStop(.57, '#53362c');
+      inside.addColorStop(1, '#926749');
+      c.fillStyle = inside;
+      c.beginPath();
+      traceLip(c);
+      c.quadraticCurveTo(339, 65.1 + drop * .12, 335, 68.3 + drop * .30);
+      c.quadraticCurveTo(332.8, 69.3 + drop * .52, 340.2, 66.7 + drop * .88);
+      c.lineTo(340, 69 + drop);
+      c.lineTo(303, 82);
+      c.closePath();
+      c.fill();
+      c.fillStyle = '#9a7057';
+      c.beginPath();
+      c.moveTo(316, 72 + drop * .28);
+      c.quadraticCurveTo(328, 68.5 + drop * .52, 338, 67 + drop * .89);
+      c.quadraticCurveTo(331, 72 + drop * .96, 316, 74 + drop * .33);
+      c.fill();
+      c.translate(hinge.x, hinge.y);
+      c.rotate(angle);
+      c.drawImage(lower, jawBox.x - hinge.x, jawBox.y - hinge.y);
+      jaws.push(cel);
+    }
+  }
+
+  function chewFrame(remaining) {
+    if (!(remaining > 0)) return 0;
+    return chewCels[clamp(Math.floor((1 - remaining) * chewCels.length), 0, chewCels.length - 1)];
+  }
+
   function turtleAngle(p, s) {
     return p.turtleTilt + (1 - p.blend) * Math.sin(s.time * 3.8) * .045;
   }
@@ -134,8 +214,9 @@ const JourneyArt = (() => {
   // pivot as the painted turtle so kelp is picked up at its mouth on a climb.
   function turtleMouth(p, s) {
     const angle = turtleAngle(p, s);
-    const x = (344 / 350 - .5) * p.turtleWidth + s.bite * 1.5;
-    const y = (65 - 215 * .55) / 350 * p.turtleWidth;
+    const gape = Math.sin(jawAngles[chewFrame(s.bite)]) * 18;
+    const x = (344 / 350 - .5) * p.turtleWidth;
+    const y = (65 + gape - 215 * .55) / 350 * p.turtleWidth;
     return {x: p.turtleX + x * Math.cos(angle) - y * Math.sin(angle),
       y: p.turtleY + x * Math.sin(angle) + y * Math.cos(angle)};
   }
@@ -154,10 +235,11 @@ const JourneyArt = (() => {
       ctx.rotate(turtleAngle(p, s));
       const width = p.turtleWidth;
       const height = width * art.shell.height / art.shell.width;
-      const bite = s.bite * 1.5;
-      ctx.translate(-width * .5 + bite, -height * .55);
+      ctx.translate(-width * .5, -height * .55);
       ctx.scale(width / art.shell.width, height / art.shell.height);
-      ctx.drawImage(art.shell, 0, 0);
+      const jaw = chewFrame(s.bite);
+      ctx.drawImage(jaw && jawlessShell ? jawlessShell : art.shell, 0, 0);
+      if (jaw && jaws[jaw - 1]) ctx.drawImage(jaws[jaw - 1], jawBox.x, jawBox.y);
       // Rotate the flipper about its own shoulder; the shell keeps its dimensions.
       ctx.translate(238, 109);
       const paddle = Math.sin(s.time * 4.3) * .32 + .08;
