@@ -382,7 +382,7 @@ const JourneyWildlife = (() => {
       const size = visitorScale(animal, s);
       const ownSpeed = animal.paint === manta ? 24 : 15;
       const lead = s.width * .65 - animal.box[0] * size + 18;
-      const speed = clamp(s.travel / Math.max(1, s.time), 110, 680);
+      const speed = s.travelSpeed || clamp(s.travel / Math.max(1, s.time), 110, 680);
       const crossingTime = lead / (speed * animal.plane + ownSpeed);
       // Choose a course before entering the frame, then swim independently.
       // A player who changes direction can pass either above or below it.

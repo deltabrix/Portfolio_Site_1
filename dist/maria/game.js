@@ -11,10 +11,13 @@
   const smooth = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
   const startAltitude = -710;
   const entranceDuration = 1;
+  const forwardPace = 1.4;
+  const riseSpeed = 340.6;
+  const sinkSpeed = 73.2;
   const chewDuration = .52;
   const state = {
     mode: 'opening', altitude: startAltitude, camera: startAltitude, minAltitude: -1450, maxAltitude: 480,
-    velocity: 0, travel: 0, shoreTravel: 0, time: 0,
+    velocity: 0, travelSpeed: 0, travel: 0, shoreTravel: 0, time: 0,
     air: false, wings: 0, mount: 0, bite: 0, held: false, sound: true,
     width: 0, height: 0, scale: 1, clothPhase: 0, hairPhase: 0, elapsed: 0,
     splashAge: Infinity, splashOffset: 0, splashTravel: 0, splashStrength: 1,
@@ -82,12 +85,13 @@
     // Build up the extra forward speed just above the waterline.
     const takeoff = clamp((state.altitude - 24) / 72, 0, 1);
     const flightPace = takeoff * takeoff * (3 - 2 * takeoff);
-    const speed = baseSpeed * (1 + .30 * flightPace);
+    const speed = baseSpeed * forwardPace * (1 + .30 * flightPace);
+    state.travelSpeed = speed;
     const first = state.elapsed === 0;
     state.travel += dt * speed;
     if (surfaceY() > -18) state.shoreTravel += dt * speed;
     state.elapsed += dt;
-    let targetSpeed = state.held ? 262 : -61;
+    let targetSpeed = state.held ? riseSpeed : -sinkSpeed;
     targetSpeed = clamp(targetSpeed, (state.minAltitude - state.altitude) * 2, (state.maxAltitude - state.altitude) * 2);
     state.velocity = smooth(state.velocity, targetSpeed, 4, dt);
     state.altitude = clamp(state.altitude + state.velocity * dt, state.minAltitude, state.maxAltitude);
@@ -101,7 +105,7 @@
       const shorePose = JourneyArt.pose(state, surfaceY());
       const contact = state.air ? shorePose.turtleX - .10 * shorePose.turtleWidth : -22;
       state.splashOffset = contact * shorePose.size;
-      state.splashStrength = clamp(Math.abs(state.velocity) / (state.air ? 262 : 61), .65, 1);
+      state.splashStrength = clamp(Math.abs(state.velocity) / (state.air ? riseSpeed : sinkSpeed), .65, 1);
       playCrossingSound(state.air, state.splashStrength);
     }
     // One reversible timeline lets a quick dip interrupt the hop without a snap.
@@ -141,7 +145,7 @@
     if (state.mode === 'playing' && !document.hidden && !letter.open) {
       // A slow paint at the waterline still covers the full elapsed distance.
       // Short physics steps keep the turtle and pickups in contact on that frame.
-      const steps = Math.ceil(dt / .05);
+      const steps = Math.ceil(dt * forwardPace / .05);
       for (let i = 0; i < steps; i++) update(dt / steps);
       render();
     }
