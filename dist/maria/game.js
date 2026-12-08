@@ -15,13 +15,15 @@
     mode: 'opening', altitude: startAltitude, camera: startAltitude, minAltitude: -1450, maxAltitude: 480,
     velocity: 0, travel: 0, time: 0,
     air: false, wings: 0, mount: 0, bite: 0, held: false, sound: true,
-    width: 0, height: 0, scale: 1, clothPhase: 0, hairPhase: 0, elapsed: 0, splashAge: 1, splashOffset: 0, splashTravel: 0,
+    width: 0, height: 0, scale: 1, clothPhase: 0, hairPhase: 0, elapsed: 0,
+    splashAge: Infinity, splashOffset: 0, splashTravel: 0, splashStrength: 1,
   };
   const music = $('bgm');
   const letter = $('birthday-letter');
   const envelope = $('birthday-envelope');
   let effects;
   let effectsOutput;
+  let splashNoise;
   let foreground = !document.hidden;
   let openingAudioInterrupted = false;
   let playRequest = 0;
@@ -71,8 +73,10 @@
       state.splashAge = 0;
       state.splashTravel = state.travel;
       const shorePose = JourneyArt.pose(state, surfaceY());
-      state.splashOffset = shorePose.turtleX * shorePose.size;
-      chime(state.air);
+      const contact = state.air ? shorePose.turtleX - .10 * shorePose.turtleWidth : -22;
+      state.splashOffset = contact * shorePose.size;
+      state.splashStrength = clamp(Math.abs(state.velocity) / (state.air ? 262 : 61), .65, 1);
+      playCrossingSound(state.air, state.splashStrength);
     }
     // One reversible timeline lets a quick dip interrupt the hop without a snap.
     state.mount = clamp(state.mount + dt * (state.air ? 1 / .98 : -1 / .78), 0, 1);
@@ -93,7 +97,9 @@
     JourneyArt.wake(ctx, state, pose, surface);
     JourneyTreats.draw(ctx, state, pose, surface);
     JourneyArt.characters(ctx, state, pose, reducedMotion, surface);
+    JourneyWildlife.foreground(ctx, state, surface);
     JourneyEnvironment.surfaceFinish(ctx, state, surface);
+    JourneyArt.splash(ctx, state, pose, surface);
   }
   function frame(ms) {
     const dt = lastTime === null ? 0 : clamp((ms - lastTime) / 1000, 0, .25);
@@ -219,9 +225,30 @@
     }
     if (effects?.state === 'suspended') effects.resume().catch(() => {});
   }
-  function chime(up) {
+  function playCrossingSound(up, strength) {
     if (!state.sound || effects?.state !== 'running') return;
     const ac = effects;
+    // A short spray on the way out, a lower, heavier wash on the way in.
+    if (!splashNoise) {
+      splashNoise = ac.createBuffer(1, Math.ceil(ac.sampleRate * .5), ac.sampleRate);
+      const samples = splashNoise.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random() * 2 - 1;
+    }
+    const noise = ac.createBufferSource();
+    const water = ac.createBiquadFilter();
+    const volume = ac.createGain();
+    const now = ac.currentTime, end = now + (up ? .36 : .48);
+    noise.buffer = splashNoise;
+    water.type = 'lowpass';
+    water.frequency.setValueAtTime(up ? 4200 : 2700, now);
+    water.frequency.exponentialRampToValueAtTime(up ? 620 : 230, end);
+    volume.gain.setValueAtTime(.0001, now);
+    volume.gain.exponentialRampToValueAtTime((up ? .18 : .23) * strength, now + .018);
+    volume.gain.exponentialRampToValueAtTime(.0001, end);
+    noise.connect(water).connect(volume).connect(effectsOutput);
+    noise.onended = () => { noise.disconnect(); water.disconnect(); volume.disconnect(); };
+    noise.start(now);
+    noise.stop(end);
     [0,.18,.38].forEach((delay,i)=>{
       const o=ac.createOscillator(),g=ac.createGain(),at=ac.currentTime+delay;
       o.frequency.value=(up?[523.25,659.25,783.99]:[659.25,523.25,392])[i];

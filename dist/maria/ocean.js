@@ -25,9 +25,11 @@ const JourneyOcean = (() => {
     375, 329, 281, 311, 365, 416, 439, 391, 343, 319, 354, 390, 373, 344, 332,
     301, 316, 391, 444, 412, 374, 335, 322, 344];
   const plans = {
-    far: {rate: .18, top: 76, shift: 270, spacing: 133},
-    reef: {rate: .51, top: 24, shift: 120, spacing: 158},
-    near: {rate: .94, top: 150, shift: -178, spacing: 208},
+    // The datum is the baseline in the painted strip placed at this world
+    // depth. The same apparent scale projects both axes of each plane.
+    far: {rate: .12, depth: 550, datum: 250, top: 76, shift: 270, spacing: 133},
+    reef: {rate: .28, depth: 1420, datum: 354, top: 24, shift: 120, spacing: 158},
+    near: {rate: .48, depth: 1870, datum: 587, top: 150, shift: -178, spacing: 208},
   };
 
   function grade(x, layer) {
@@ -100,25 +102,9 @@ const JourneyOcean = (() => {
     },
   };
 
-  // This side view looks down and away from the swimmer toward a continental
-  // slope. Distant benches have compressed vertical parallax; the waterline
-  // and animals retain their actual world depth and can leave the viewport.
   function elevation(s,surface,layer) {
-    const depth=s.height*.5-surface;
-    const parallax=layer==='far'?.78:layer==='reef'?.93:1;
-    if(depth<=0)return s.height*.5-depth*parallax;
-    if(layer==='near'){
-      // The floor of the canyon is a separate, deeper physical terrace. It
-      // barely peeks into the launch view, then rises over 220 world units as
-      // the swimmer descends from the shelf towards the lowest part of the dive.
-      const wall=106*(1-Math.exp(-depth/175))+.032*depth;
-      const floorApproach=227*smooth(unit((depth-550)/955));
-      return s.height*.5-wall-floorApproach;
-    }
-    const span=layer==='far'?365:327;
-    const upper=span*(1-Math.exp(-depth*parallax/span));
-    const slope=smooth(unit((depth-700)/700));
-    return s.height*.5-upper+(layer==='far'?-25:26)*slope;
+    const plan=plans[layer];
+    return JourneyEnvironment.waterPlaneY(s,surface,plan.depth,plan.rate)-plan.datum;
   }
   function coldFraction(s,surface) {
     return smooth(unit((s.height*.5-surface-710)/610));
@@ -486,6 +472,26 @@ const JourneyOcean = (() => {
     }
   }
 
+  // Small colonies shelter in the lee of selected large spurs. Plating coral
+  // spreads along the slope while the upright colonies take the exposed lip.
+  function reefFringe(c,anchor,index,layer,p) {
+    const seed=index*197+(layer==='near'?533:295);
+    const zone=habitat(anchor),abundance=noise(seed+9);
+    if(zone==='sand'||abundance<.27)return;
+    const x=anchor+(noise(seed+33)>.5?1:-1)*(52+noise(seed+71)*37);
+    const h=(layer==='near'?53:41)*(.64+.68*noise(seed+109));
+    const w=h*(1.48+.54*noise(seed+398));
+    const crest=knoll(c,x,grade(x,layer)+5,w,h*.38,seed,p,layer);
+    const specimens=zone==='violet'?[fingers,seaPens,fingers,staghorn]:
+      zone==='plate'?[plates,brain,plates,antlers]:[antlers,fingers,plates,staghorn];
+    for(let j=0;j<4;j++){
+      const u=(j-1.54)*.275+(noise(seed+j*43)-.5)*.065;
+      const dx=u*w;
+      const height=h*(.30+.48*noise(seed+j*121))*(j===1?1.34:1);
+      specimens[j](c,x+dx,Math.min(crest(dx)+2,grade(x+dx,layer)+2),height,seed+j*59,p);
+    }
+  }
+
   const arches=[1280,5300,10440,15870];
   function swimThrough(c,left,right,p) {
     for(const location of arches){
@@ -601,6 +607,12 @@ const JourneyOcean = (() => {
     const c=canvas.getContext('2d');
     c.translate(-left,-plan.top);
     const first=Math.floor((left-210)/plan.spacing), last=Math.ceil((right+210)/plan.spacing);
+    // Paint neighbouring nursery patches first, so the larger corals naturally
+    // overlap them even where a patch crosses a cached-strip boundary.
+    if(layer!=='far')for(let i=first;i<=last;i++){
+      const x=i*plan.spacing+noise(i*39+64)*plan.spacing*.72;
+      reefFringe(c,x,i,layer,p);
+    }
     for(let i=first;i<=last;i++){
       const x=i*plan.spacing+noise(i*39+64)*plan.spacing*.72;
       // A species belongs to its outcrop. Depth changes the illumination of
@@ -717,18 +729,23 @@ const JourneyOcean = (() => {
     }
   }
 
+  const scarps=[
+    {rate:.055,depth:350,lift:125,shift:290},
+    {rate:.085,depth:550,lift:82,shift:670},
+  ];
   // Behind the reef, a long scarp folds into a canyon. Its distant silhouettes
   // use a slower scroll and a separate vertical projection from the near bench.
   function distantScarp(c,s,surface) {
     const depth=s.height*.5-surface, visibility=smooth(unit((depth-205)/570));
     if(visibility<.002)return;
-    const off=s.travel*.105+290,origin=elevation(s,surface,'far')+142;
     const reliefAt=x=>35*Math.sin(x*.0025)+19*Math.sin(x*.0057+.7)+
       13*Math.sin(x*.012+.8)+6*Math.sin(x*.028);
-    const a=Math.floor(off/12)*12-12,b=off+s.width+18;
     c.save();c.globalAlpha*=visibility;
     for(let band=0;band<2;band++){
-      const crest=x=>origin+band*57+reliefAt(x+band*380)*(.78+band*.27);
+      const plane=scarps[band],off=s.travel*plane.rate+plane.shift;
+      const origin=JourneyEnvironment.waterPlaneY(s,surface,plane.depth,plane.rate)-plane.lift;
+      const a=Math.floor(off/12)*12-12,b=off+s.width+18;
+      const crest=x=>origin+reliefAt(x)*(.78+band*.27);
       c.beginPath();c.moveTo(-18,s.height+2);
       for(let x=a;x<=b;x+=12)c.lineTo(x-off,crest(x));
       c.lineTo(b-off,s.height+2);c.closePath();
@@ -747,33 +764,81 @@ const JourneyOcean = (() => {
     c.restore();
   }
 
-  function shoals(c,s,surface) {
-    const w=s.width,h=s.height;
-    const depths=[92,188,284,524,805,1094,1397];
-    for(let band=0;band<depths.length;band++){
-      const cy=surface+depths[band];
-      if(cy+72<0 || cy-72>h)continue;
-      const stride=band>2?1570+band*67:band===1?810:1140;
-      const offset=s.travel*(.24+(band%3)*.15)+s.time*(9+(band%3)*4)+band*361;
-      const first=Math.floor((offset-160)/stride),last=Math.floor((offset+w+110)/stride);
+  // Forked tails and the little lateral flash are pre-painted. One small blit
+  // per fish leaves room for dense, coherent schools on the mobile canvas.
+  const sardines = (() => {
+    const plate=document.createElement('canvas');
+    const sw=42,sh=17;plate.width=sw*6;plate.height=sh*4;
+    const g=plate.getContext('2d');
+    const tones=[['#487d90','#8abcb7'],['#347a93','#a1cebf'],
+      ['#588795','#a2bbc0'],['#517b8d','#a6b8c1']];
+    for(let tint=0;tint<tones.length;tint++){
+      for(let dir=0;dir<2;dir++)for(let beat=0;beat<3;beat++){
+        g.save();g.translate((dir*3+beat+.5)*sw,(tint+.5)*sh);
+        g.scale(dir?-1:1,1);
+        const shade=tones[tint][0],flash=tones[tint][1];
+        const tail=2.7+beat*1.03;
+        g.fillStyle=shade;g.beginPath();g.moveTo(9,-.75);g.lineTo(17,-tail);
+        g.lineTo(14.4,0);g.lineTo(17,tail-.4);g.lineTo(8,1.1);g.closePath();g.fill();
+        g.beginPath();g.moveTo(-16,.35);g.quadraticCurveTo(-13,-3.8,-7,-3.8);
+        g.quadraticCurveTo(-.6,-4.2,5,-1.8);g.lineTo(11,-.25);
+        g.quadraticCurveTo(4,1.9,-2,3.1);g.quadraticCurveTo(-10,4,-16,.35);
+        g.closePath();g.fill();
+        g.fillStyle=flash;g.beginPath();g.moveTo(-13,.8);g.quadraticCurveTo(-3,1.7,8,-.35);
+        g.quadraticCurveTo(1,2.6,-6,2.8);g.quadraticCurveTo(-10,2.8,-13,.8);g.fill();
+        g.restore();
+      }
+    }
+    return plate;
+  })();
+  const schools = {
+    back:[
+      {depth:125,rate:.25,span:860,tint:0},
+      {depth:585,rate:.255,span:720,tint:1},
+      {depth:1100,rate:.26,span:930,tint:2}
+    ],
+    middle:[
+      {depth:245,rate:.34,span:910,tint:1},
+      {depth:770,rate:.37,span:805,tint:0},
+      {depth:1270,rate:.40,span:885,tint:3}
+    ],
+    front:[
+      {depth:440,rate:.57,span:1120,tint:1},
+      {depth:1115,rate:.59,span:1240,tint:2}
+    ]
+  };
+  function shoals(c,s,surface,planes) {
+    const cameraDepth=s.height*.5-surface;
+    for(const plane of planes){
+      const {depth,rate,span,tint}=plane;
+      const affinity=1-smooth(unit((Math.abs(cameraDepth-depth)-260)/430));
+      if(affinity<.003)continue;
+      const drift=(tint%2?1:-1)*(12+12*rate),dir=drift>0?0:1;
+      const cy=JourneyEnvironment.waterPlaneY(s,surface,depth,rate);
+      const offset=s.travel*rate+s.time*drift+depth*.57;
+      const first=Math.floor((offset-225)/span),last=Math.floor((offset+s.width+30)/span);
+      c.save();c.globalAlpha*=affinity*(.62+rate*.48);
       for(let pod=first;pod<=last;pod++){
-        const lead=pod*stride+noise(pod*90+band)*stride*.44-offset;
-        const centerY=cy+46*Math.sin(pod*3.81+band);
-        const number=4+Math.floor(noise(pod+band*701+38)*5);
-        for(let i=0;i<number;i++){
-          const n=pod*31+i*3+band;
-          const x=lead+i*11+noise(n+917)*38;
-          const y=centerY+(noise(n+869)-.5)*25+Math.sin(s.time*1.6+n)*2.2;
-          if(x< -20||x>w+20||y<0||y>h+10)continue;
-          const size=(.63+(band%3)*.23)*(.7+.45*noise(n*2+31));
-          c.save();c.translate(x,y);c.scale(size,size);c.rotate(Math.cos(s.time*1.5+n)*.08);
-          const color=band>2?(band%2?'#4f8397':'#38738e'):band===1?'#ecab62':band===2?'#2d758b':'#6ca9a3';
-          c.beginPath();c.moveTo(4,0);c.lineTo(9,Math.sin(s.time*8+n)*1.1-2.9);c.lineTo(8,3.0);c.closePath();c.fillStyle=color;c.fill();
-          ellipse(c,0,0,5.5,2.4+(band===1?.7:0),color);
-          if(band===1)ellipse(c,-4,-.45,.65,.65,'#765d54');
-          c.restore();
+        const key=pod*97+depth;
+        const lead=pod*span+noise(key+37)*span*.43-offset;
+        const n=9+Math.floor(noise(key+87)*13);
+        const spread=55+noise(key+83)*75, centerY=cy+(noise(key+99)-.5)*81;
+        const height=10+noise(key+621)*11;
+        if(lead+spread< -12 || lead>s.width+15 || centerY+height<0 || centerY-height>s.height)continue;
+        const bank=Math.sin(s.time*.49+key*.12)*4;
+        for(let i=0;i<n;i++){
+          const tick=key+i*89,u=i/(n-1);
+          const x=lead+u*spread+(noise(tick+21)-.5)*9;
+          if(x< -15||x>s.width+15)continue;
+          const taper=.31+.69*Math.sin(Math.PI*u);
+          const y=centerY+(noise(tick+9)*2-1)*height*taper+bank*(u-.35)
+            +3.2*Math.sin(u*4.9+s.time*.72+key)+Math.sin(s.time*1.7+i)*1.2;
+          const w=(8+rate*14)*(.72+.43*noise(tick+241)),h=w*17/42;
+          const beat=Math.floor(s.time*5.7+i*.71)%3;
+          c.drawImage(sardines,(dir*3+beat)*42,tint*17,42,17,x-w*.5,y-h*.5,w,h);
         }
       }
+      c.restore();
     }
   }
 
@@ -789,14 +854,17 @@ const JourneyOcean = (() => {
     const cold=coldFraction(s,surface);
     distantScarp(c,s,surface);
     drawStratum(c,s,surface,'far',cold);
-    shoals(c,s,surface);
     JourneyWildlife.draw(c,s,surface);
+    JourneyPelagic.draw(c,s,surface);
+    shoals(c,s,surface,schools.back);
     drawStratum(c,s,surface,'reef',cold);
+    shoals(c,s,surface,schools.middle);
   }
 
   function foreground(c,s,surface) {
     const cold=coldFraction(s,surface);
     drawStratum(c,s,surface,'near',cold);
+    shoals(c,s,surface,schools.front);
     if(cold>=1)return;
     const p=plans.near,offset=s.travel*p.rate+p.shift;
     const y0=elevation(s,surface,'near');

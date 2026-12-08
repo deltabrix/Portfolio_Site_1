@@ -4,7 +4,7 @@ const JourneyWildlife = (() => {
   'use strict';
 
   const tau = Math.PI * 2;
-  const circuit = 8240;
+  const circuit = 18400;
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const ink = {
     orca: '#2e7382', orcaLight: '#3b7d8c', orcaFin: '#2b6b7a',
@@ -150,36 +150,159 @@ const JourneyWildlife = (() => {
     oval(c,-25,-7,1.15,.86,-.34,ink.rayShade);
   }
 
-  // Depth is measured from the actual water surface. The orca swims above the
-  // midwater launch, the ray cruises the sunlit shelf, and the whale takes a
-  // deeper course past the trench. Each is a single encounter per circuit.
-  const route=[
-    {at:0, shift:.48, depth:557, sweep:22, width:174, span:185, alpha:.86, paint:orca},
-    {at:1830, shift:.55, depth:208, sweep:29, width:148, span:132, alpha:.84, paint:manta},
-    {at:3980, shift:.43, depth:1188, sweep:48, width:221, span:222, alpha:.89, paint:spermWhale},
+  const route = [
+    { station: 0, plane: .175, depth: 42, visible: [100, 335, 1030, 1360],
+      width: 291, span: 185, phase: 0, alpha: .83, paint: orca },
+    { station: 1830, plane: .225, depth: 110, visible: [-250, -80, 495, 770],
+      width: 154, span: 132, phase: 9.8, alpha: .79, paint: manta },
+    { station: 3980, plane: .137, depth: 38, visible: [635, 930, 1590, 1850],
+      width: 374, span: 222, phase: 18.4, alpha: .83, paint: spermWhale },
   ];
 
-  function draw(c,s,surface) {
-    const repeat=Math.floor(s.travel/circuit);
-    const size=clamp(.69+s.width*.00029,.79,1.08);
-    for(let lap=repeat-1;lap<=repeat+1;lap++) {
-      for(let i=0;i<route.length;i++) {
-        const animal=route[i],distance=lap*circuit+animal.at-s.travel;
-        const x=s.width*.62+distance*animal.shift;
-        const length=animal.width*size;
-        if(x+length<0 || x-length>s.width)continue;
-        const t=s.time+17*i+lap*.71;
-        // The launch and play cameras see the same animal at the same depth.
-        const glide=animal.sweep*Math.sin(distance*.00125+i*.83+lap*.71)
-          + 6*Math.sin(t*.39+i*1.25);
-        const y=surface+animal.depth+glide;
-        if(y+length*.55<0 || y-length*.55>s.height)continue;
-        const scale=length/animal.span;
-        c.save();c.translate(x,y);c.scale(i===2?-scale:scale,scale);
-        c.globalAlpha*=animal.alpha;
-        animal.paint(c,t);c.restore();
+  function fade(from, to, value) {
+    const t = clamp((value - from) / (to - from), 0, 1);
+    return t * t * (3 - 2 * t);
+  }
+
+  function draw(c, s, surface) {
+    const cameraDepth = s.height * .5 - surface;
+    const size = clamp(.69 + s.width * .00029, .79, 1.08);
+    for (const animal of route) {
+      // The water column obscures creatures a long way above or below the
+      // swimmer. This changes their visibility, independent of how big they are.
+      const [enter, clear, leave, hidden] = animal.visible;
+      const visibility = fade(enter, clear, cameraDepth) * (1 - fade(leave, hidden, cameraDepth));
+      if (visibility <= 0) continue;
+      const length = animal.width * size, scale = length / animal.span;
+      const anchor = s.width * .55, margin = length * .78 + 14;
+      const projectedTravel = (s.travel - animal.station) * animal.plane;
+      const spacing = circuit * animal.plane;
+      const first = Math.ceil((projectedTravel - anchor - margin) / spacing);
+      const last = Math.floor((projectedTravel + s.width - anchor + margin) / spacing);
+      // Cull on true projected bounds, including the flukes. The next lap
+      // enters continuously even on a very wide monitor.
+      for (let lap = first; lap <= last; lap++) {
+        const t = s.time * .77 + animal.phase + lap * 1.43;
+        const x = anchor + lap * spacing - projectedTravel + 11 * Math.sin(t * .18);
+        const y = JourneyEnvironment.waterPlaneY(s, surface, animal.depth, animal.plane)
+          + 7 * Math.sin(t * .21);
+        if (y + length * .55 < 0 || y - length * .55 > s.height) continue;
+        c.save();
+        c.translate(x, y);
+        c.scale(animal.paint === spermWhale ? -scale : scale, scale);
+        c.globalAlpha *= animal.alpha * visibility;
+        animal.paint(c, t);
+        c.restore();
       }
     }
   }
-  return {draw};
+
+  const visitors = [
+    { paint: manta, span: 132, box: [-59, -78, 160, 156], plane: 1.13,
+      widthFraction: .55, minWidth: 185, maxWidth: 273, beat: 1.52, opacity: .69 },
+    { paint: spermWhale, span: 222, box: [-114, -48, 255, 99], plane: 1.09,
+      widthFraction: .89, minWidth: 324, maxWidth: 485, beat: 1.22, opacity: .72 },
+  ];
+  const silhouettes = new Map();
+
+  // Cache eight poses of each passing silhouette at its natural resolution.
+  // The soft edge is baked. A live encounter only blits one small canvas.
+  function nearCel(animal, frame) {
+    if (!silhouettes.has(animal)) silhouettes.set(animal, []);
+    const cels = silhouettes.get(animal);
+    if (cels[frame]) return cels[frame];
+    const [left, top, w, h] = animal.box;
+    const painted = document.createElement('canvas');
+    painted.width = w;
+    painted.height = h;
+    const c = painted.getContext('2d');
+    const time = tau * frame / (8 * animal.beat);
+    c.translate(-left, -top);
+    // Keep the secondary body tilt continuous through the eight-cel loop.
+    c.rotate(animal.paint === manta ? -.046 * Math.sin(time * .59) : -.019 * Math.sin(time * .56));
+    animal.paint(c, time);
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    const shade = c.createLinearGradient(0, 0, w * .12, h);
+    shade.addColorStop(0, '#1b4659');
+    shade.addColorStop(1, '#102e40');
+    c.globalCompositeOperation = 'source-atop';
+    c.globalAlpha = .92;
+    c.fillStyle = shade;
+    c.fillRect(0, 0, w, h);
+    const soft = document.createElement('canvas');
+    soft.width = w;
+    soft.height = h;
+    const finish = soft.getContext('2d');
+    if (typeof finish.filter === 'string') {
+      finish.filter = 'blur(2.8px)';
+    }
+    if (finish.filter === 'blur(2.8px)') {
+      finish.drawImage(painted, 0, 0);
+    } else {
+      // Older mobile WebKit has no Canvas 2D filter. A small, bilinear
+      // pyramid leaves the same out-of-focus edge in the cached cel.
+      const reduced = document.createElement('canvas');
+      reduced.width = Math.ceil(w / 6);
+      reduced.height = Math.ceil(h / 6);
+      const low = reduced.getContext('2d');
+      low.imageSmoothingQuality = 'high';
+      low.drawImage(painted, 0, 0, reduced.width, reduced.height);
+      finish.drawImage(reduced, 0, 0, w, h);
+    }
+    cels[frame] = soft;
+    return soft;
+  }
+
+  let nextVisit = 5.6, visits = 0, previousTime = 0, passing = null;
+
+  function foreground(c, s, surface) {
+    if (s.time < previousTime) {
+      nextVisit = 5.6;
+      visits = 0;
+      passing = null;
+    }
+    previousTime = s.time;
+    if (s.mode === 'opening' || s.mode === 'intro') return;
+    const cameraDepth = s.height * .5 - surface;
+    if (!passing && s.time >= nextVisit && !s.air && cameraDepth > 64) {
+      const animal = visitors[visits % visitors.length];
+      const length = clamp(s.width * animal.widthFraction, animal.minWidth, animal.maxWidth);
+      const size = length / animal.span;
+      const ownSpeed = animal.paint === manta ? 24 : 15;
+      const lead = s.width * .65 - animal.box[0] * size + 18;
+      const speed = clamp(s.travel / Math.max(1, s.time), 110, 680);
+      const crossingTime = lead / (speed * animal.plane + ownSpeed);
+      // Choose a course before entering the frame, then swim independently.
+      // A player who changes direction can pass either above or below it.
+      const depth = clamp(-s.altitude - (s.velocity || 0) * crossingTime * .8 + 19, 48, 1480);
+      passing = {animal, size, depth, ownSpeed, lead, travel: s.travel, time: s.time};
+      nextVisit = s.time + (visits % 2 ? 23 : 18.8);
+      visits++;
+    }
+    if (!passing) return;
+    const pass = passing, animal = pass.animal;
+    const age = s.time - pass.time;
+    const x = s.width * .35 + pass.lead - (s.travel - pass.travel) * animal.plane - age * pass.ownSpeed;
+    const y = JourneyEnvironment.waterPlaneY(s, surface, pass.depth, animal.plane)
+      + 7 * Math.sin(age * .59 + (animal.paint === manta ? .3 : 1.7));
+    const [left, top, w, h] = animal.box;
+    const x0 = x + left * pass.size, y0 = y + top * pass.size;
+    const width = w * pass.size, height = h * pass.size;
+    if (x0 + width < -3) {
+      passing = null;
+      return;
+    }
+    if (x0 > s.width || y0 > s.height || y0 + height < Math.max(0, surface - 18)) return;
+    c.save();
+    if (y0 < surface + 18) {
+      c.clip(JourneyEnvironment.belowSurface(s, surface,
+        Math.max(-8, x0 - 2), Math.min(s.width + 8, x0 + width + 2), y0 + height + 2));
+    }
+    const frame = Math.floor(age * animal.beat * .83 * 8 / tau) % 8;
+    c.globalAlpha *= animal.opacity;
+    c.drawImage(nearCel(animal, frame), x0, y0, width, height);
+    c.restore();
+  }
+
+  return {draw, foreground};
 })();

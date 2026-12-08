@@ -30,26 +30,177 @@ const JourneyArt = (() => {
         ctx.stroke();
       }
     }
-    if (s.splashAge >= .52) return;
-    const u = s.splashAge / .52;
-    ctx.save();
-    ctx.globalAlpha = (1 - u) * .85;
-    ctx.strokeStyle = '#fff8dc';
-    ctx.lineWidth = 1.4;
-    ctx.beginPath();
-    const origin = p.x + s.splashOffset - (s.travel - s.splashTravel);
-    surface += JourneyEnvironment.wave(origin, s);
-    ctx.ellipse(origin, surface + 1, 5 + 35 * u, 1.4 + 2 * u, 0, 0, tau);
-    ctx.stroke();
-    for (let i = 0; i < 9; i++) {
-      const x = origin + (i - 4) * 12 * u;
-      const y = surface - 4 * u * (1 - u) * (12 + (i * 11) % 26);
-      ctx.fillStyle = '#fff8df';
-      ctx.beginPath();
-      ctx.ellipse(x, y, 1.3, 2.6, (i - 4) * .14, 0, tau);
-      ctx.fill();
+  }
+
+  // Each sheet of water has an attached base, an irregular rim facing the sun,
+  // and a few short streaks where the thinning water is beginning to separate.
+  const splashSheets = {
+    jet: {
+      body: new Path2D('M-2 1 C8 -2 17 -13 17 -25 C17 -38 11 -49 17 -61 C21 -70 25 -73 25 -79 C25 -84 21 -86 19 -90 C16 -96 20 -100 25 -99 C36 -97 40 -84 37 -74 C35 -67 34 -63 38 -61 C42 -59 47 -65 49 -71 C51 -78 58 -81 61 -76 C65 -70 59 -65 54 -60 C48 -53 48 -45 54 -43 C60 -41 65 -47 70 -51 C75 -56 82 -53 82 -49 C82 -44 77 -42 72 -39 C65 -34 60 -26 64 -22 C68 -19 76 -23 80 -26 C86 -31 92 -28 91 -24 C90 -20 82 -17 80 -13 C76 -8 79 -5 94 -3 C83 2 62 4 46 4 C23 5 10 4 -2 1 Z M26 -42 C24 -47 24 -52 28 -55 C33 -58 36 -53 34 -47 C33 -43 29 -39 26 -42 Z M46 -18 C44 -21 47 -28 51 -30 C55 -30 55 -26 51 -21 C49 -18 47 -17 46 -18 Z'),
+      lip: new Path2D('M18 -60 Q26 -73 27 -78 C27 -84 23 -86 21 -91 Q19 -97 25 -97 M39 -60 Q47 -59 51 -71 Q54 -79 59 -75 M55 -42 C64 -41 72 -56 79 -50 M70 -21 Q77 -23 82 -26'),
+      vein: new Path2D('M25 -44 Q24 -52 28 -54 M46 -20 Q46 -25 50 -28'),
+    },
+    fan: {
+      body: new Path2D('M0 1 C10 -3 15 -13 23 -23 C30 -32 41 -43 44 -56 C46 -65 43 -72 43 -77 C42 -84 46 -91 51 -91 C57 -91 61 -83 60 -76 C59 -68 53 -63 56 -59 C59 -54 67 -59 71 -66 C74 -72 79 -74 83 -72 C87 -69 85 -63 80 -58 C77 -54 70 -49 72 -44 C75 -38 84 -45 88 -48 C93 -53 100 -52 101 -47 C102 -43 99 -40 94 -37 C86 -32 83 -28 84 -24 C86 -18 94 -21 100 -25 C105 -28 110 -26 109 -22 C108 -18 101 -16 97 -13 C90 -7 95 -5 105 -3 C92 2 74 4 56 4 C35 4 9 4 0 1 Z M33 -19 C33 -24 39 -32 46 -37 C49 -38 52 -35 48 -29 C44 -22 36 -16 33 -19 Z M63 -21 C64 -27 69 -32 73 -32 C77 -30 71 -23 67 -20 Q63 -17 63 -21 Z'),
+      lip: new Path2D('M33 -35 C43 -47 47 -56 46 -68 C46 -74 43 -84 49 -88 Q52 -90 55 -86 M58 -57 Q68 -54 73 -66 Q77 -74 82 -69 M74 -42 Q82 -40 91 -48 Q96 -51 99 -46 M87 -22 Q92 -20 102 -25'),
+      vein: new Path2D('M34 -22 Q38 -33 46 -36 M64 -22 Q67 -30 72 -31'),
+    },
+  };
+  // Through a thick fold the sea looks blue-green; its rim catches the low
+  // amber light. The transparent holes are real breaks in the sheet.
+  const wash = document.createElement('canvas').getContext('2d');
+  const sprayWash = wash.createLinearGradient(0,-96,0,4);
+  sprayWash.addColorStop(0,'#e6f4dfdc');
+  sprayWash.addColorStop(.30,'#9ad3cccf');
+  sprayWash.addColorStop(.72,'#64a6acbb');
+  sprayWash.addColorStop(1,'#c1e0cdcf');
+
+  // A fixed distribution makes the burst reproducible. The two kinds use
+  // different launch angles, speeds and emission times, rather than a radial fan.
+  function makeSpray(rising) {
+    let seed = rising ? 9323 : 4591;
+    function next() {
+      seed = (Math.imul(seed,1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
     }
-    ctx.restore();
+    const drops = [[], [], []];
+    for (let i=0;i<38;i++) {
+      const side=next() < (rising ? .58 : .43) ? -1 : 1;
+      const tight=rising && side<0;
+      const high=next();
+      const emission=.018+next()*.115;
+      const height=(tight ? 45 : 24) + high*(tight ? 74 : 54);
+      const reach=(tight ? 26 : 43)+next()*(tight ? 78 : 112);
+      drops[i%3].push({
+        side, emission, height, reach, life:.31+height*.0030+next()*.09,
+        start:5+next()*15, edge:3+next()*14, width:.78+next()*1.9,
+        size:1.04+high*.46, longDrop: i%4===0,
+      });
+    }
+    return drops;
+  }
+  const risingSpray = makeSpray(true), fallingSpray = makeSpray(false);
+  const sprayColour = ['#def9edee','#fff1d2ee','#a5d9d5df'];
+  const foamPatches = [-.95,-.81,-.67,-.52,-.32,-.16,.04,.22,.40,.51,.71,.90];
+
+  function splashSheet(c, sheet, sign, elapsed, duration, width, height, opacity) {
+    const t=clamp(elapsed/duration,0,1);
+    if (t<=0 || t>=1) return;
+    const opening = 1-(1-t)*(1-t);
+    const rise = 1.43*(1-t)*(1-Math.exp(-10*t));
+    const sx=width*(.30+.70*opening)/100, sy=height*rise/100;
+    c.save();
+    c.globalAlpha*=opacity*(1-t*.54);
+    c.transform(sign*sx, 0, -sign*opening*width*.0021, sy, sign*(3+8*opening), 0);
+    c.fillStyle=sprayWash;c.fill(sheet.body,'evenodd');
+    c.strokeStyle='#ffeac3';c.lineCap='round';
+    c.lineWidth=2.35;c.stroke(sheet.lip);
+    c.strokeStyle='#d4ede5ae';c.lineWidth=1.6;c.stroke(sheet.vein);
+    c.restore();
+  }
+
+  // A foamy, broken ellipse that hugs the exact swells on both sides of the
+  // contact point. Sampling just the visible arcs keeps the number of strokes low.
+  function foamArc(c,s,surface,x,radius,height,from,to) {
+    const segments=12;
+    for(let k=0;k<=segments;k++) {
+      const a=from+(to-from)*k/segments;
+      const xx=x+radius*Math.cos(a);
+      const yy=surface+JourneyEnvironment.wave(xx,s)+height*Math.sin(a);
+      if(k===0)c.moveTo(xx,yy);else c.lineTo(xx,yy);
+    }
+  }
+  function waveRing(c,s,surface,x,t,size,extent) {
+    if(t<0 || t>=1)return;
+    const expansion=1-(1-t)*(1-t);
+    const r=size*(6+extent*expansion),h=size*(1.1+6.1*expansion);
+    c.save();c.globalAlpha*=Math.min(1,t*16)*(1-t)*(1-t);
+    c.lineCap='round';
+    c.beginPath();foamArc(c,s,surface,x,r,h,.09,2.7);
+    c.strokeStyle='#799da8c9';c.lineWidth=4.2*size;c.stroke();
+    c.beginPath();foamArc(c,s,surface,x,r,h,-2.96,-1.91);
+    foamArc(c,s,surface,x,r,h,-1.64,-.42);
+    foamArc(c,s,surface,x,r,h,.08,1.1);
+    foamArc(c,s,surface,x,r,h,1.35,2.89);
+    c.strokeStyle='#fff2ce';c.lineWidth=2.1*size;c.stroke();c.restore();
+  }
+  function sprayDrops(c,s,surface,x,age,size,groups) {
+    for(let group=0;group<groups.length;group++) {
+      c.beginPath();
+      for(const p of groups[group]) {
+        const t=(age-p.emission)/p.life;
+        if(t<=0 || t>=1)continue;
+        const arc=4*t*(1-t);
+        const dx=p.side*(p.start+p.reach*t)+13*t;
+        const xx=x+dx*size;
+        const yy=surface+JourneyEnvironment.wave(xx,s)-size*(p.edge*(1-t)+p.height*arc);
+        const breadth=Math.min(1,t*15)*Math.min(1,(1-t)*13)*p.width*size;
+        const length=breadth*(p.size+(p.longDrop?.86:.24)*Math.abs(1-2*t));
+        const heading=Math.atan2(4*p.height*(2*t-1)+p.edge,p.side*p.reach+13);
+        c.moveTo(xx+length*Math.cos(heading),yy+length*Math.sin(heading));
+        c.ellipse(xx,yy,length,breadth,heading,0,tau);
+      }
+      c.fillStyle=sprayColour[group];c.fill();
+    }
+  }
+
+  // As each curtain falls, little rafts of froth fan out along its foot. On
+  // entry, the rolling water also takes a short-lived pocket of air under it.
+  function impactFoam(c,s,surface,x,age,size,exit) {
+    const t=age/.66;
+    if(t>=1)return;
+    const buildup=Math.min(1,age/.075), fade=buildup*(1-t)*(1-t*.45);
+    const width=size*(exit ? 62 : 90)*(.28+.72*(1-(1-t)*(1-t)));
+    c.save();c.globalAlpha*=fade;
+    if(!exit) {
+      const roll=Math.sin(t*Math.PI);
+      c.beginPath();
+      for(let i=0;i<foamPatches.length;i++) {
+        const n=foamPatches[i],xx=x+width*n*.67+size*7*t;
+        const under=3+(11+(i*7)%22)*(1-Math.abs(n)*.49)*roll;
+        const yy=surface+JourneyEnvironment.wave(xx,s)+size*under;
+        const r=size*(1.05+(i%4)*.51)*(.64+.58*roll);
+        c.moveTo(xx+r,yy);c.arc(xx,yy,r,0,tau);
+      }
+      c.strokeStyle='#e2f6e3ce';c.lineWidth=1.15*size;c.stroke();
+    }
+    c.beginPath();
+    for(let i=0;i<foamPatches.length;i++) {
+      const n=foamPatches[i], xx=x+n*width;
+      const yy=surface+JourneyEnvironment.wave(xx,s)+size*(.4+Math.sin(8*n)*1.5);
+      const breadth=size*(2.4+((i*7)%6))*(1.04-.42*Math.abs(n));
+      const h=size*(1.25+buildup*(1.7-.95*Math.abs(n)));
+      c.moveTo(xx-breadth,yy);
+      c.quadraticCurveTo(xx-breadth*.65,yy-h,xx-breadth*.10,yy-h*.80);
+      c.quadraticCurveTo(xx+breadth*.32,yy-h*1.26,xx+breadth,yy);
+      c.quadraticCurveTo(xx+breadth*.18,yy+h*.65,xx-breadth,yy);
+    }
+    c.fillStyle='#fff2d5';c.fill();c.restore();
+  }
+
+  function splash(c,s,p,surface) {
+    const age=s.splashAge;
+    if (s.mode!=='playing' || !(age>0 && age<1.04)) return;
+    const x=p.x+s.splashOffset-(s.travel-s.splashTravel);
+    const size=p.size*(.85+.21*s.splashStrength);
+    if(x+177*size<0 || x-177*size>s.width)return;
+    const y=surface+JourneyEnvironment.wave(x,s);
+    const exit=s.air;
+    c.save();
+    waveRing(c,s,surface,x,age/1.04,size,exit?108:136);
+    waveRing(c,s,surface,x,(age-.105)/.73,size,exit?71:86);
+    c.save();c.translate(x,y);c.scale(size,size);
+    if(exit){
+      splashSheet(c,splashSheets.fan,1,age,.41,63,43,.78);
+      splashSheet(c,splashSheets.jet,-1,age-.012,.53,79,87,1);
+    }else{
+      splashSheet(c,splashSheets.fan,-1,age,.46,96,55,.85);
+      splashSheet(c,splashSheets.jet,1,age-.014,.48,106,65,.95);
+    }
+    c.restore();
+    impactFoam(c,s,surface,x,age,size,exit);
+    sprayDrops(c,s,surface,x,age,size,exit?risingSpray:fallingSpray);
+    c.restore();
   }
 
   function pose(s, surface) {
@@ -298,5 +449,5 @@ const JourneyArt = (() => {
     ctx.drawImage(waterActors, left, top, w, h);
   }
 
-  return {ready, wake, pose, characters, turtleMouth};
+  return {ready, wake, splash, pose, characters, turtleMouth};
 })();

@@ -2,6 +2,8 @@
 const JourneyEnvironment = (() => {
   'use strict';
   const tau = Math.PI * 2;
+  // Allow for both the largest swell and the ripple from a crossing.
+  const surfaceMargin = 18;
   const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
   const wrap = (n, span) => ((n % span) + span) % span;
   const shorePlate = document.createElement('canvas');
@@ -18,6 +20,12 @@ const JourneyEnvironment = (() => {
     const g = c.createLinearGradient(0, y0, 0, y1);
     for (const [at, colour] of stops) g.addColorStop(at, colour);
     return g;
+  }
+  // Scale both axes of a submerged plane by the same inverse distance.
+  // The waterline follows the camera 1:1; solid landmarks further back do not.
+  function waterPlaneY(s, surface, worldDepth, factor) {
+    const center = s.height * .5;
+    return center + (surface - center + worldDepth) * factor;
   }
   function wave(x, s) {
     const a = x + s.travel * .72;
@@ -227,13 +235,13 @@ const JourneyEnvironment = (() => {
 
   function background(c,s,surface) {
     const shoreY=surface-clamp((surface+40)*.23,24,180);
-    if (surface > -14) {
+    if (surface > -surfaceMargin) {
       paintSky(c,s,shoreY);
       paintRiver(c,s,surface,shoreY);
     }
-    if (surface < s.height + 14) {
+    if (surface < s.height + surfaceMargin) {
       c.save();
-      if (surface > -14) c.clip(belowSurface(s,surface));
+      if (surface > -surfaceMargin) c.clip(belowSurface(s,surface));
       JourneyOcean.seabed(c,s,surface);
       // Long, diffuse shafts linger in the blue below the sunlit canopy. They
       // recede past the top naturally on a deep dive, leaving the rift in shade.
@@ -252,7 +260,15 @@ const JourneyEnvironment = (() => {
     }
   }
   function foreground(c,s,surface) {
-    if(surface<s.height+14) JourneyOcean.foreground(c,s,surface);
+    if (surface >= s.height + surfaceMargin) return;
+    if (surface <= -surfaceMargin) {
+      JourneyOcean.foreground(c,s,surface);
+      return;
+    }
+    c.save();
+    c.clip(belowSurface(s,surface));
+    JourneyOcean.foreground(c,s,surface);
+    c.restore();
   }
-  return {wave, belowSurface, background, foreground, surfaceFinish};
+  return {wave, belowSurface, waterPlaneY, background, foreground, surfaceFinish};
 })();
