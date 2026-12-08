@@ -14,7 +14,7 @@
   const forwardPace = 1.4;
   const riseSpeed = 340.6;
   const sinkSpeed = 73.2;
-  const airSinkSpeed = 110;
+  const airDiveSpeed = 245;
   const chewDuration = .52;
   const state = {
     mode: 'opening', altitude: startAltitude, camera: startAltitude, minAltitude: -1450, maxAltitude: 720,
@@ -105,11 +105,15 @@
     state.travel += dt * speed;
     if (surfaceY() > -18) state.shoreTravel += dt * speed;
     state.elapsed += dt;
-    // Ease into the underwater sink rate as the swimmer approaches the waves.
-    const descent = sinkSpeed + (airSinkSpeed - sinkSpeed) * clamp(state.altitude / 72, 0, 1);
+    const diving = state.air && !state.held;
+    const descent = diving ? airDiveSpeed : sinkSpeed;
     let targetSpeed = state.held ? riseSpeed : -descent;
     targetSpeed = clamp(targetSpeed, (state.minAltitude - state.altitude) * 2, (state.maxAltitude - state.altitude) * 2);
-    state.velocity = smooth(state.velocity, targetSpeed, 4, dt);
+    let response = diving ? 6.5 : 4;
+    // The water bleeds off the entry speed over the first part of the dive.
+    // A press can still reverse immediately through the usual rise control.
+    if (!state.held && targetSpeed === -sinkSpeed && state.velocity < targetSpeed) response = 1.8;
+    state.velocity = smooth(state.velocity, targetSpeed, response, dt);
     state.altitude = clamp(state.altitude + state.velocity * dt, state.minAltitude, state.maxAltitude);
     const wasAir = state.air;
     const localHeight = state.altitude + JourneyEnvironment.wave(state.width * (state.width < state.height ? .36 : .34), state);

@@ -2,6 +2,7 @@
 const JourneyOcean = (() => {
   'use strict';
   const base = 'art/play/ocean-v21/';
+  const reefPace = 1.35;
   const images = {}, deepInks = {};
   let ground = {};
   const repeat = (x, period) => ((x % period) + period) % period;
@@ -81,7 +82,8 @@ const JourneyOcean = (() => {
     // high-density screen. Camera motion is separately projected onto this plane.
     const scale=Math.min(config.scale,1/density(s));
     const width=datum.w*scale, height=datum.h*scale;
-    const origin=s.width*.34-s.travel*config.rate-config.phase;
+    const scrollRate = config.rate * (key === 'distance' ? 1.15 : reefPace);
+    const origin=s.width*.34-s.travel*scrollRate-config.phase;
     const left=-repeat(-origin,width);
     const y=JourneyEnvironment.waterPlaneY(s,surface,config.depth,config.rate)+config.offset+(datum.nativeTop || 0)*scale;
     const profile=datum.profile, count=profile.length;
@@ -280,7 +282,7 @@ const JourneyOcean = (() => {
   function proximity(c,s,surface,cold,amount) {
     if(amount<=.003)return;
     const rate=.51,depth=cold?1450:710;
-    const origin=s.width*.34-s.travel*rate-(cold?1716:386);
+    const origin=s.width*.34-s.travel*rate*reefPace-(cold?1716:386);
     const y=JourneyEnvironment.waterPlaneY(s,surface,depth,rate)+(cold?322:337);
     if(y-130>s.height)return;
     const upper=plane(s,surface,'shallow'), lower=plane(s,surface,'deep');

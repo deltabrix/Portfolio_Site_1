@@ -216,8 +216,9 @@ const JourneyArt = (() => {
     const size = cover ? Math.min(portrait ? 1.03 : 1.44, s.width / 345)
       : clamp((s.actorViewportWidth ?? s.width) / 680, .74, 1.12) * (s.actorScale ?? 1);
     const swimPitch = clamp(-s.velocity * .0014, -.21, .15);
-    // Level out by the instant Maria lets go and changes to her flying pose.
-    const angle = swimPitch * (1 - ease(Math.min(blend / .36, 1)));
+    // Glide level, then lean into a fast dive as the forward speed carries on.
+    const divePitch = clamp((-s.velocity - 96) * .0015, 0, .23);
+    const angle = mix(swimPitch, divePitch, ease(Math.min(blend / .36, 1)));
     return {
       x: cover ? s.width * (portrait ? .46 : .65) : s.width * (portrait ? .36 : .34),
       y: (cover ? s.height * (portrait ? .49 : .48) : surface - s.altitude) + Math.sin(s.time * 2.4) * 2 + landing * 3,
