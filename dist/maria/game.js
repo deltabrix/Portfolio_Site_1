@@ -17,7 +17,7 @@
   const airSinkSpeed = 110;
   const chewDuration = .52;
   const state = {
-    mode: 'opening', altitude: startAltitude, camera: startAltitude, minAltitude: -1450, maxAltitude: 480,
+    mode: 'opening', altitude: startAltitude, camera: startAltitude, minAltitude: -1450, maxAltitude: 720,
     velocity: 0, travelSpeed: 0, travel: 0, shoreTravel: 0, time: 0,
     air: false, wings: 0, mount: 0, bite: 0, held: false, sound: true,
     width: 0, height: 0, scale: 1, clothPhase: 0, hairPhase: 0, elapsed: 0,
@@ -37,12 +37,15 @@
   let openingAudioInterrupted = false;
   let playRequest = 0;
   let lastTime = null;
+  let lastViewport;
   let lastPhonePortrait;
   const touchDisplay = matchMedia('(pointer: coarse)');
   function resize() {
     const {width, height} = root.getBoundingClientRect();
     const mobileLandscape = touchDisplay.matches && width > height && height <= 520;
     const dpr = Math.min(devicePixelRatio || 1, mobileLandscape ? 1.4 : 1.75);
+    if (!width || !height || (lastViewport?.width === width && lastViewport.height === height && lastViewport.dpr === dpr)) return false;
+    lastViewport = {width, height, dpr};
     state.scale = Math.max(.48, height / 760);
     state.width = width / state.scale;
     state.height = height / state.scale;
@@ -52,9 +55,9 @@
     let portraitHeight = Math.max(width, height);
     if (touchDisplay.matches) {
       const displayLength = Math.max(screen.width, screen.height);
-      if (width <= height && Math.abs(width - Math.min(screen.width, screen.height)) <= 1) {
+      if (width <= height) {
         lastPhonePortrait = {width, height, displayLength};
-      } else if (lastPhonePortrait?.displayLength === displayLength && Math.abs(width - displayLength) <= 1) {
+      } else if (lastPhonePortrait?.displayLength === displayLength) {
         portraitWidth = lastPhonePortrait.width;
         portraitHeight = lastPhonePortrait.height;
       }
@@ -68,8 +71,11 @@
       canvas.width = rasterWidth;
       canvas.height = rasterHeight;
     }
-    ctx.setTransform(state.rasterScale, 0, 0, state.rasterScale, 0, 0);
+    // Use the actual integer backing dimensions to recover a uniform scale
+    // on screen even when the browser lays out a fractional CSS viewport.
+    ctx.setTransform(rasterWidth / state.width, 0, 0, rasterHeight / state.height, 0, 0);
     JourneyOcean.resize(state);
+    return true;
   }
 
   function surfaceY() {
@@ -245,10 +251,12 @@
   window.addEventListener('pageshow', () => setForeground(true));
   document.addEventListener('visibilitychange', () => setForeground(!document.hidden));
   root.addEventListener('contextmenu', e => e.preventDefault());
-  window.addEventListener('resize', () => {
-    resize();
-    if (state.mode !== 'opening') render();
-  });
+  function syncViewport() {
+    if (resize() && state.mode !== 'opening' && state.mode !== 'ending') render();
+  }
+  window.addEventListener('resize', syncViewport);
+  window.visualViewport?.addEventListener('resize', syncViewport);
+  if (typeof ResizeObserver === 'function') new ResizeObserver(syncViewport).observe(root);
 
   function syncSoundButton() {
     const button = $('sound');

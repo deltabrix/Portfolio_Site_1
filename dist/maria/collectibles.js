@@ -4,7 +4,8 @@ const JourneyTreats = (() => {
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
   const pointsPerTreat = 1;
   const driftRatio = .30;
-  const iconScale = 1.10;
+  // Match the icon at the portrait reference scale in every viewport.
+  const portraitIconScale = 1.10;
   const sprites = {};
   const bunches = [];
   const glints = [];
@@ -117,7 +118,7 @@ const JourneyTreats = (() => {
 
   function update(dt, state, pose, surface, travelSpeed, first, onCollect) {
     const speed = travelSpeed * driftRatio;
-    const size = iconScale * state.actorScale;
+    const size = portraitIconScale / state.scale;
     const margin = 25 * size;
     nextBunch -= dt;
     if (state.air !== lastRealm) {
@@ -156,7 +157,7 @@ const JourneyTreats = (() => {
   }
 
   function draw(ctx, s, pose, surface) {
-    const size = iconScale * s.actorScale;
+    const size = portraitIconScale / s.scale;
     const margin = 25 * size;
     for (const item of bunches) {
       const x = pose.x + item.ahead, y = itemY(item, surface, s.time);

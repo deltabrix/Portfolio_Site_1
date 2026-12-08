@@ -124,13 +124,13 @@ const JourneyShore = (() => {
   function paintSky(c, s, shoreY) {
     if (shoreY < 0) return;
     const h = s.height;
-    const wash = c.createLinearGradient(0, shoreY - h * .97, 0, shoreY + h * .03);
-    wash.addColorStop(0, '#686b91');
-    wash.addColorStop(.22, '#86809b');
-    wash.addColorStop(.47, '#ae859b');
-    wash.addColorStop(.68, '#d58b93');
-    wash.addColorStop(.84, '#ea978b');
-    wash.addColorStop(1, '#f4bc99');
+    const wash = c.createLinearGradient(0, shoreY - h * 1.28, 0, shoreY + h * .03);
+    wash.addColorStop(0, '#343c63');
+    wash.addColorStop(.22, '#544d7b');
+    wash.addColorStop(.47, '#925c86');
+    wash.addColorStop(.68, '#cb6b80');
+    wash.addColorStop(.84, '#ef877c');
+    wash.addColorStop(1, '#ffc192');
     c.fillStyle = wash;
     c.fillRect(0, 0, s.width, shoreY + 2);
     const discY = shoreY - Math.min(116, h * .147);

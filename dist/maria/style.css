@@ -8,13 +8,14 @@ body {margin: 0; overflow: hidden}
 #adventure {
   position: relative;
   width: 100%;
+  height: 100vh;
   height: 100svh;
   overflow: hidden;
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
 }
-#world {display: block; width: 100%; height: 100%}
+#world {position: absolute; inset: 0; display: block; width: 100%; height: 100%}
 #world:focus-visible {outline: 2px solid #f5d6a1; outline-offset: -2px}
 #adventure.opening {background: #000}
 #adventure.opening #world,
