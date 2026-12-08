@@ -142,11 +142,12 @@ const JourneyShore = (() => {
     const extent = solarRadius(h) * middle / coreRadius;
     c.drawImage(solarDisc, sunX(s) - extent, discY - extent, extent * 2, extent * 2);
     if (loaded(plane)) {
+      // The distant aircraft follows its own clock and a fixed band of sky.
       const cycle = s.width + 580;
-      const planeX = s.width + 80 - wrap(s.time * 10 + travel(s) * .016 + s.width * .49, cycle);
-      const planeY = shoreY - h * .56 + 5 * Math.sin(s.time * .035);
+      const planeX = s.width + 80 - wrap(s.time * 18 + s.width * .49, cycle);
+      const planeY = h * .17;
       const reach = clamp(s.width * .033, 24, 46);
-      if (planeX > -reach && planeX < s.width + reach && planeY > -20) {
+      if (planeX > -reach && planeX < s.width && planeY < shoreY) {
         c.drawImage(plane, planeX, planeY, reach, reach * 40 / 77);
       }
     }

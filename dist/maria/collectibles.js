@@ -19,10 +19,11 @@ const JourneyTreats = (() => {
   const envelope = document.getElementById('birthday-envelope');
 
   function syncScore() {
-    totalOutput.value = String(score());
+    const total = score();
+    totalOutput.value = String(total);
     kelpOutput.value = String(counts.kelp);
     cakeOutput.value = String(counts.cake);
-    envelope.hidden = score() <= 100;
+    envelope.hidden = total < 100;
   }
 
   function silhouette(ctx, color, points) {

@@ -143,8 +143,8 @@ body {margin: 0; overflow: hidden}
   position: absolute;
   inset-block-start: max(17px, env(safe-area-inset-top));
   inset-inline-start: max(4.5%, env(safe-area-inset-left));
-  width: 74px;
-  height: 60px;
+  width: 96.2px;
+  height: 78px;
   padding: 0;
   border: 0;
   border-radius: 9px;
@@ -267,7 +267,7 @@ body {margin: 0; overflow: hidden}
   pointer-events: none;
 }
 @media (max-width: 380px) {
-  #birthday-envelope {width: 66px; height: 54px; inset-inline-start: max(9px, env(safe-area-inset-left))}
+  #birthday-envelope {width: 85.8px; height: 70.2px; inset-inline-start: max(9px, env(safe-area-inset-left))}
   .hud {right: max(8px, env(safe-area-inset-right)); gap: 6px}
   .score {padding-inline: 8px; gap: 6px}
   .score-items {column-gap: 3px; padding-inline-start: 6px}
