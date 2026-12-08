@@ -5,7 +5,6 @@ const JourneyTreats = (() => {
   const pointsPerTreat = 1;
   const driftRatio = .30;
   const iconScale = 1.10;
-  const iconMargin = 25 * iconScale;
   const sprites = {};
   const bunches = [];
   const glints = [];
@@ -92,9 +91,9 @@ const JourneyTreats = (() => {
     lastRealm = false;
   }
 
-  function spawn(s, pose, speed, first, reachX) {
+  function spawn(s, pose, speed, first, reachX, margin) {
     const kind = s.air ? 'cake' : 'kelp';
-    const rightEdge = s.width - pose.x + iconMargin;
+    const rightEdge = s.width - pose.x + margin;
     // Keep the first group close enough to meet the swimmer after the entrance.
     const lead = first ? Math.min(rightEdge, reachX + speed * 1.25) : rightEdge;
     const timeToReach = Math.max(.25, (lead - reachX) / speed);
@@ -118,6 +117,8 @@ const JourneyTreats = (() => {
 
   function update(dt, state, pose, surface, travelSpeed, first, onCollect) {
     const speed = travelSpeed * driftRatio;
+    const size = iconScale * state.actorScale;
+    const margin = 25 * size;
     nextBunch -= dt;
     if (state.air !== lastRealm) {
       lastRealm = state.air;
@@ -128,15 +129,15 @@ const JourneyTreats = (() => {
     const reachX = (mouth.x * cos - mouth.y * sin) * pose.size;
     const reachY = pose.y + (mouth.x * sin + mouth.y * cos) * pose.size;
     if (nextBunch <= 0) {
-      spawn(state, pose, speed, first, reachX);
+      spawn(state, pose, speed, first, reachX, margin);
       nextBunch = 3.3 + Math.random() * 1.8;
     }
     for (let i = bunches.length - 1; i >= 0; i--) {
       const item = bunches[i];
       item.ahead -= speed * dt;
       const y = itemY(item, surface, state.time);
-      const dx = (item.ahead - reachX) / (29 * pose.size + 14 * iconScale);
-      const dy = (y - reachY) / (22 * pose.size + 15 * iconScale);
+      const dx = (item.ahead - reachX) / (29 * pose.size + 14 * size);
+      const dy = (y - reachY) / (22 * pose.size + 15 * size);
       if ((item.kind === 'cake') === state.air && dx * dx + dy * dy <= 1) {
         bunches.splice(i, 1);
         counts[item.kind]++;
@@ -144,7 +145,7 @@ const JourneyTreats = (() => {
         glints.push({ahead: item.ahead, height: item.height, age: 0});
         syncScore();
         onCollect?.(item.kind);
-      } else if (item.ahead < -pose.x - iconMargin) {
+      } else if (item.ahead < -pose.x - margin) {
         bunches.splice(i, 1);
       }
     }
@@ -155,13 +156,15 @@ const JourneyTreats = (() => {
   }
 
   function draw(ctx, s, pose, surface) {
+    const size = iconScale * s.actorScale;
+    const margin = 25 * size;
     for (const item of bunches) {
       const x = pose.x + item.ahead, y = itemY(item, surface, s.time);
-      if (x < -iconMargin || x > s.width + iconMargin || y < -iconMargin || y > s.height + iconMargin) continue;
+      if (x < -margin || x > s.width + margin || y < -margin || y > s.height + margin) continue;
       ctx.save();
       ctx.translate(x,y);
       ctx.rotate(.07 * Math.sin(s.time * 2 + item.phase));
-      ctx.scale(iconScale, iconScale);
+      ctx.scale(size, size);
       // A soft glint makes the edible object legible without a circular badge.
       const shine = .5 + .5 * Math.sin(s.time * 2.8 + item.phase);
       ctx.fillStyle = '#fff6cc';

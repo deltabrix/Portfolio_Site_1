@@ -54,7 +54,7 @@ const JourneyOcean = (() => {
   let terrainReady, terrainSuffix;
 
   function density(s) {
-    return (s.scale || 1)*Math.min(window.devicePixelRatio || 1,1.75);
+    return s.rasterScale ?? (s.scale || 1) * Math.min(window.devicePixelRatio || 1, 1.75);
   }
 
   function resize(s) {

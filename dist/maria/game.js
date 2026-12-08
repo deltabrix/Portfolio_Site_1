@@ -38,9 +38,11 @@
   let playRequest = 0;
   let lastTime = null;
   let lastPhonePortrait;
+  const touchDisplay = matchMedia('(pointer: coarse)');
   function resize() {
     const {width, height} = root.getBoundingClientRect();
-    const dpr = Math.min(devicePixelRatio || 1, 1.75);
+    const mobileLandscape = touchDisplay.matches && width > height && height <= 520;
+    const dpr = Math.min(devicePixelRatio || 1, mobileLandscape ? 1.4 : 1.75);
     state.scale = Math.max(.48, height / 760);
     state.width = width / state.scale;
     state.height = height / state.scale;
@@ -48,7 +50,7 @@
     // viewport in CSS pixels. A mobile browser's bars can change height on turn.
     let portraitWidth = Math.min(width, height);
     let portraitHeight = Math.max(width, height);
-    if (matchMedia('(pointer: coarse)').matches) {
+    if (touchDisplay.matches) {
       const displayLength = Math.max(screen.width, screen.height);
       if (width <= height && Math.abs(width - Math.min(screen.width, screen.height)) <= 1) {
         lastPhonePortrait = {width, height, displayLength};
@@ -60,9 +62,13 @@
     const portraitScale = Math.max(.48, portraitHeight / 760);
     state.actorViewportWidth = portraitWidth / portraitScale;
     state.actorScale = portraitScale / state.scale;
-    canvas.width = Math.round(width * dpr);
-    canvas.height = Math.round(height * dpr);
-    ctx.setTransform(state.scale * dpr, 0, 0, state.scale * dpr, 0, 0);
+    state.rasterScale = state.scale * dpr;
+    const rasterWidth = Math.round(width * dpr), rasterHeight = Math.round(height * dpr);
+    if (canvas.width !== rasterWidth || canvas.height !== rasterHeight) {
+      canvas.width = rasterWidth;
+      canvas.height = rasterHeight;
+    }
+    ctx.setTransform(state.rasterScale, 0, 0, state.rasterScale, 0, 0);
     JourneyOcean.resize(state);
   }
 

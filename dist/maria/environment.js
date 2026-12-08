@@ -66,59 +66,63 @@ const JourneyEnvironment = (() => {
     c.restore();
   }
 
-  // Sample the actual river and underwater scene for this frame. All copies
-  // stay in canvas memory. Only a few rows on either side of the crest are used.
-  const lens = document.createElement('canvas');
-  const lensContext = lens.getContext('2d');
-  // A single snapshot of the visible crest supplies both the transmitted
-  // water and the river reflections. The wave normals still move every frame.
-  function refractCrest(c, s, surface) {
-    if (surface < -surfaceMargin || surface >= s.height + surfaceMargin) return;
-    const top = clamp(surface - 38, 0, s.height);
-    const bottom = clamp(surface + 31, 0, s.height);
-    const waterTop = clamp(surface - 14, 0, s.height);
-    const waterHeight = bottom - waterTop;
-    const riverHeight = clamp(surface + 7, 0, s.height) - top;
-    if (waterHeight < .5 || riverHeight < .5) return;
-    const width = clamp(Math.ceil(s.width), 16, 960);
-    const rows = 56;
-    if (lens.width !== width || lens.height !== rows) {
-      lens.width = width;
-      lens.height = rows;
+  // Paint just the moving crest into a narrow strip. Sample the river's
+  // existing reflection pixels directly so the scene canvas never has to
+  // flush and copy the underwater and sky layers for this optical pass.
+  const crest = document.createElement('canvas');
+  const crestContext = crest.getContext('2d');
+  const crestCenter = 17, crestRows = 40;
+  let crestFrame, crestPixels;
+
+  function refractCrest(c, s, surface, river) {
+    const top = surface - crestCenter;
+    if (top + crestRows <= 0 || top >= s.height) return;
+    const width = clamp(Math.ceil(s.width * Math.min(1, (s.scale ?? 1) * 1.25)), 16, 1000);
+    if (!crestFrame || crestFrame.width !== width) {
+      crest.width = width;
+      crest.height = crestRows;
+      crestFrame = crestContext.createImageData(width, crestRows);
+      crestPixels = new Uint32Array(crestFrame.data.buffer);
     }
-    const ratio = c.canvas.height / s.height;
-    lensContext.drawImage(c.canvas, 0, top * ratio, c.canvas.width, (bottom - top) * ratio, 0, 0, width, rows);
-    const xs = width / s.width;
-    const ys = rows / (bottom - top);
-    const stride = 9;
-    let y = wave(0, s);
-    for (let left = 0; left < s.width; left += stride) {
-      const width = Math.min(stride, s.width - left);
-      const right = left + width;
-      const next = wave(right, s);
-      const slope = (next - y) / width;
+    crestPixels.fill(0);
+    const step = s.width / width;
+    let left = wave(0, s);
+    for (let col = 0; col < width; col++) {
+      const x = (col + .5) * step;
+      const right = wave((col + 1) * step, s);
+      const slope = (right - left) / step;
       const face = clamp(.35 + slope * 3.45, 0, 1);
-      const thick = 1.3 + 4.5 * face;
-      const sy = surface + y;
-      if (sy + thick > 0 && sy < s.height) {
-        c.save();
-        c.transform(1, slope, 0, 1, left, sy);
-        const sw = width * xs;
-        const wu = clamp((left + 9 * slope) * xs, 0, lens.width - sw);
-        const wv = clamp(sy + 1.7 + 3.0 * face - waterTop, 0, .72 * waterHeight);
-        c.globalAlpha = .52;
-        c.drawImage(lens, wu, (waterTop - top + wv) * ys, sw, Math.min(thick, .25 * waterHeight) * ys,
-          0, 0, width + .12, thick);
-        if (face > .07) {
-          const ru = clamp((left - slope * 26) * xs, 0, lens.width - sw);
-          const rv = clamp(surface - 8 - 13 * face - top, 0, .78 * riverHeight);
-          c.globalAlpha = .11 + .48 * face;
-          c.drawImage(lens, ru, rv * ys, sw, riverHeight * (5/36) * ys, 0, -.28, width + .12, .55 + 2.9 * face);
-        }
-        c.restore();
+      const y = crestCenter + (left + right) * .5;
+      left = right;
+      const waterEnd = y + 1.3 + 4.5 * face;
+      const reflectionStart = y - .28;
+      const reflectionEnd = y + .27 + 2.9 * face;
+      let pigment = 0;
+      if (river && face > .07) {
+        const u = clamp(Math.floor((x - slope * 26) * river.width / s.width), 0, river.width - 1);
+        const v = clamp(Math.floor((surface - 5.5 - 13 * face - river.top) / river.dy), 0, river.rows - 1);
+        pigment = river.pixels[v * river.width + u];
       }
-      y = next;
+      const warmRed = pigment & 255, warmGreen = (pigment >>> 8) & 255, warmBlue = (pigment >>> 16) & 255;
+      const waterRed = 102 - 13 * face, waterGreen = 191 + 6 * face, waterBlue = 197 + 10 * face;
+      const reflectionStrength = pigment ? .11 + .48 * face : 0;
+      for (let row = Math.max(0, Math.floor(reflectionStart)); row < Math.min(crestRows, waterEnd); row++) {
+        const reflection = reflectionStrength * coverage(row, reflectionStart, reflectionEnd);
+        const transmission = .36 * coverage(row, y, waterEnd) * (1 - reflection);
+        const alpha = reflection + transmission;
+        if (alpha <= 0) continue;
+        const red = (warmRed * reflection + waterRed * transmission) / alpha;
+        const green = (warmGreen * reflection + waterGreen * transmission) / alpha;
+        const blue = (warmBlue * reflection + waterBlue * transmission) / alpha;
+        crestPixels[row * width + col] = ((alpha * 255) << 24) | (blue << 16) | (green << 8) | red;
+      }
     }
+    crestContext.putImageData(crestFrame, 0, 0);
+    c.drawImage(crest, 0, top, s.width, crestRows);
+  }
+
+  function coverage(row, top, bottom) {
+    return Math.max(0, Math.min(row + 1, bottom) - Math.max(row, top));
   }
 
   function surfaceFinish(c, s, surface) {
@@ -173,16 +177,17 @@ const JourneyEnvironment = (() => {
     c.restore();
   }
   function background(c, s, surface) {
+    let river;
     if (surface > -surfaceMargin) {
       const shoreY = surface - clamp((surface + 40) * .23, 24, 180);
-      JourneyShore.draw(c, s, surface, shoreY);
+      river = JourneyShore.draw(c, s, surface, shoreY);
     }
     if (surface >= s.height + surfaceMargin) return;
     c.save();
     if (surface > -surfaceMargin) c.clip(belowSurface(s, surface));
     JourneyOcean.seabed(c, s, surface);
     c.restore();
-    refractCrest(c, s, surface);
+    refractCrest(c, s, surface, river);
   }
   function foreground(c,s,surface) {
     if (surface >= s.height + surfaceMargin) return;

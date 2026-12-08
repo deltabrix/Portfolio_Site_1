@@ -273,12 +273,13 @@ const JourneyShore = (() => {
         (bottom-top) / depth * (paintHeight-1), top, bottom-top);
       return;
     }
-    const width = Math.ceil(Math.min(690, s.width * .78));
+    const screenScale = Math.min(1, s.scale ?? 1);
+    const width = Math.ceil(Math.min(690, s.width * screenScale * .78));
     // The backing buffer tracks viewport size, never camera altitude. During a
     // crossing we update and copy just the visible rows of this reserved band.
     const height = 140;
     const target = waterBuffer(width, height);
-    const pixelHeight = Math.max(1, Math.min(height, Math.ceil((bottom - top) * .78)));
+    const pixelHeight = Math.max(1, Math.min(height, Math.ceil((bottom - top) * screenScale * .78)));
     const stride = (paintWidth + 1) * 4;
     const dx = s.width / width;
     const dy = (bottom - top) / pixelHeight;
@@ -377,6 +378,7 @@ const JourneyShore = (() => {
     }
     target.ctx.putImageData(target.frame, 0, 0, 0, 0, width, pixelHeight);
     c.drawImage(target.canvas, 0, 0, width, pixelHeight, 0, top, s.width, bottom - top);
+    return {pixels:target.pixels, width, rows:pixelHeight, top, dy};
   }
 
   function draw(c, s, surface, shoreY) {
@@ -401,7 +403,7 @@ const JourneyShore = (() => {
       }
     }
 
-    river(c, s, surface, shoreY, left, zoom);
+    return river(c, s, surface, shoreY, left, zoom);
   }
   return {ready, draw, sunX, solarVisibility};
 })();
