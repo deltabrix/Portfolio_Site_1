@@ -27,6 +27,7 @@
   const pauseOverlay = $('pause-overlay');
   const resumeButton = $('resume');
   const letter = $('birthday-letter');
+  const ending = $('ending');
   const envelope = $('birthday-envelope');
   let effects;
   let effectsOutput;
@@ -140,6 +141,7 @@
     JourneyArt.splash(ctx, state, pose, surface);
   }
   function frame(ms) {
+    if (state.mode === 'ending') return;
     const dt = lastTime === null ? 0 : clamp((ms - lastTime) / 1000, 0, .25);
     lastTime = ms;
     if (state.mode === 'playing' && !document.hidden && !letter.open) {
@@ -165,6 +167,10 @@
       }
       return;
     }
+    if (state.mode === 'ending') {
+      syncAudio();
+      return;
+    }
     const next = pauseOverlay.hidden ? (foreground ? 'playing' : 'suspended') : 'paused';
     if (state.mode === next) return;
     state.mode = next;
@@ -174,7 +180,7 @@
   }
 
   function setPaused(paused) {
-    if (state.mode === 'opening' || letter.open) return;
+    if (state.mode === 'opening' || state.mode === 'ending' || letter.open) return;
     pauseOverlay.hidden = !paused;
     const label = paused ? 'Resume game' : 'Pause game';
     pauseButton.setAttribute('aria-label', label);
@@ -187,7 +193,7 @@
   }
 
   root.addEventListener('pointerdown', e => {
-    if (state.mode === 'opening' || state.mode === 'paused') return;
+    if (state.mode !== 'playing' && state.mode !== 'suspended') return;
     if (e.target.closest('button') || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (document.hidden || letter.open) return;
     setForeground(true);
@@ -210,7 +216,7 @@
   root.addEventListener('lostpointercapture', release);
 
   document.addEventListener('keydown', e => {
-    if (state.mode === 'opening' || state.mode === 'paused') return;
+    if (state.mode !== 'playing' && state.mode !== 'suspended') return;
     if (e.code !== 'Space' && e.code !== 'ArrowUp') return;
     if (document.hidden || letter.open || (e.code === 'Space' && e.target.closest('button'))) return;
     e.preventDefault();
@@ -245,7 +251,8 @@
   }
 
   function syncAudio() {
-    if (!state.sound || state.mode !== 'playing' || document.hidden) {
+    const active = state.mode === 'playing' || state.mode === 'ending';
+    if (!state.sound || !active || !foreground || document.hidden) {
       playRequest++;
       music.pause();
       if (effects && effects.state !== 'closed') effects.suspend().catch(() => {});
@@ -349,16 +356,43 @@
     syncAudio();
     BirthdayConfetti.start($('birthday-confetti'));
   });
-  $('birthday-close').addEventListener('click', () => letter.close());
-  letter.addEventListener('click', event => {
-    if (event.target === letter) letter.close();
-  });
-  letter.addEventListener('close', () => {
-    BirthdayConfetti.stop();
+  function showEnding() {
+    if (!letter.open) return;
+    state.mode = 'ending';
     clearInput();
-    lastTime = null;
-    envelope.focus({preventScroll: true});
+    BirthdayConfetti.stop();
+
+    let glyphIndex = 0;
+    for (const line of ending.querySelectorAll('.ending-line')) {
+      const words = line.textContent.split(' ');
+      line.replaceChildren();
+      words.forEach((word, index) => {
+        if (index) line.append(' ');
+        const group = document.createElement('span');
+        group.className = 'ending-word';
+        for (const glyph of word) {
+          const span = document.createElement('span');
+          span.className = 'ending-glyph';
+          span.style.setProperty('--letter-index', glyphIndex++);
+          span.textContent = glyph;
+          group.append(span);
+        }
+        line.append(group);
+      });
+    }
+    root.classList.add('ending');
+    ending.hidden = false;
+    letter.close();
+    $('ending-message').focus({preventScroll: true});
+    syncAudio();
+  }
+
+  letter.addEventListener('click', showEnding);
+  letter.addEventListener('cancel', event => {
+    event.preventDefault();
+    showEnding();
   });
+  $('ending-restart').addEventListener('click', () => window.location.reload());
 
   resize();
   JourneyTreats.reset();
