@@ -140,8 +140,8 @@ body {margin: 0; overflow: hidden}
   position: absolute;
   inset-block-start: max(17px, env(safe-area-inset-top));
   inset-inline-start: max(4.5%, env(safe-area-inset-left));
-  width: 54px;
-  height: 48px;
+  width: 74px;
+  height: 60px;
   padding: 0;
   border: 0;
   border-radius: 9px;
@@ -156,17 +156,26 @@ body {margin: 0; overflow: hidden}
   width: 100%;
   height: 100%;
   filter: drop-shadow(0 2px 2px #122e4280);
-  transform-origin: 50% 80%;
+  transform-origin: 50% 57%;
 }
-#birthday-envelope:not(.is-read) .envelope-art {animation: envelope-wiggle 5s ease-in-out infinite}
+#birthday-envelope:not(.is-read) .envelope-art {
+  animation: envelope-reveal .42s cubic-bezier(.2,.75,.3,1) both,
+    envelope-wiggle 3s ease-in-out .42s infinite;
+}
 #birthday-envelope.is-read .envelope-art {opacity: .92}
 #birthday-envelope[inert] .envelope-art {animation-play-state: paused}
 #birthday-envelope:focus-visible {outline: 2px solid #fff3c7; outline-offset: 1px}
+@keyframes envelope-reveal {
+  from {opacity: 0; transform: translateY(4px) scale(.66)}
+  66% {opacity: 1; transform: translateY(-2px) scale(1.13)}
+  to {transform: none}
+}
 @keyframes envelope-wiggle {
-  0%, 4%, 22%, 100% {transform: rotate(0)}
-  8% {transform: translateY(-1px) rotate(-6deg)}
-  13% {transform: translateY(-1px) rotate(5deg)}
-  18% {transform: rotate(-2deg)}
+  0%, 31%, 100% {transform: none}
+  7% {transform: rotate(-10deg)}
+  14% {transform: rotate(9deg)}
+  20% {transform: rotate(-6deg)}
+  25% {transform: rotate(4deg)}
 }
 
 #birthday-letter {
@@ -269,7 +278,7 @@ body {margin: 0; overflow: hidden}
   pointer-events: none;
 }
 @media (max-width: 380px) {
-  #birthday-envelope {width: 44px; inset-inline-start: max(7px, env(safe-area-inset-left))}
+  #birthday-envelope {width: 66px; height: 54px; inset-inline-start: max(9px, env(safe-area-inset-left))}
   .hud {right: max(8px, env(safe-area-inset-right)); gap: 6px}
   .score {padding-inline: 8px; gap: 6px}
   .score-items {column-gap: 3px; padding-inline-start: 6px}
@@ -278,8 +287,8 @@ body {margin: 0; overflow: hidden}
   #birthday-envelope {inset-block-start: max(9px, env(safe-area-inset-top))}
   .birthday-card {min-height: min(80vh, 232px); padding-block: 22px; row-gap: 10px}
 }
-@media (max-width: 410px) {
-  #birthday-envelope {inset-block-start: calc(max(20px, env(safe-area-inset-top)) + 54px)}
+@media (max-width: 455px) {
+  #birthday-envelope {inset-block-start: calc(max(20px, env(safe-area-inset-top)) + 59px)}
 }
 @media (prefers-reduced-motion: reduce) {
   #birthday-envelope:not(.is-read) .envelope-art {animation: none}
