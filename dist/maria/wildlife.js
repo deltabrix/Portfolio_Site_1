@@ -10,7 +10,7 @@ const JourneyWildlife = (() => {
     orca: '#2e7382', orcaLight: '#3b7d8c', orcaFin: '#2b6b7a',
     orcaWhite: '#a1cdc1', orcaBelly: '#7eb5ae', orcaSaddle: '#6aabad',
     whale: '#488b93', whaleShade: '#367e8b', whaleLight: '#81b4af',
-    whaleCrease: '#3e808c', whaleEye: '#2e6373',
+    whaleJaw: '#3e808c', whaleEye: '#2e6373',
     ray: '#38848d', rayBack: '#4a969a', rayShade: '#2b7b88',
     rayMark: '#8cbab0', rayLip: '#7aafa7',
   };
@@ -95,17 +95,9 @@ const JourneyWildlife = (() => {
     c.fillStyle=ink.whale;c.fill();
     shape(c,ink.whaleShade,'M-97 5.4 Q-70 7 -50 5.8 Q-38 13 -24 14 C1 17 37 9 65 7 Q26 18 -10 19 Q-35 20 -48 12 Q-72 12 -91 8.8 Q-97 8 -97 5.4 Z');
     shape(c,ink.whaleLight,'M-95 -18 Q-89 -24 -69 -25.2 Q-56 -26.2 -45 -25.7 Q-66 -28.1 -86 -25 Q-95 -23 -95 -18 Z');
-    // Several long folds cross the flank diagonally; the head stays smooth.
-    c.strokeStyle=ink.whaleCrease;c.lineWidth=1.05;c.lineCap='round';
-    const folds=[[-22,-17,-14,3],[-12,-16,-4,5],[-2,-14,6,5],
-      [8,-13,17,4],[18,-11,27,3],[28,-10,37,1],[39,-8,48,0]];
-    for(const [x,y,u,v] of folds){
-      c.beginPath();c.moveTo(x,y);c.bezierCurveTo(x-1,y+6,u+1,v-6,u,v);c.stroke();
-      c.beginPath();c.moveTo(x+3,y+2);c.quadraticCurveTo(x+3,y+5,x+4.6,y+7);c.stroke();
-    }
     shape(c,ink.whaleShade,'M-41 9 Q-37 19 -30 24 Q-25 29 -20 28 Q-23 21 -24 16 Q-25 11 -29 9 Z');
     c.beginPath();c.moveTo(-97,5.1);c.bezierCurveTo(-83,6.3,-64,8,-52,5.7);
-    c.strokeStyle=ink.whaleCrease;c.lineWidth=1.15;c.stroke();
+    c.strokeStyle=ink.whaleJaw;c.lineWidth=1.15;c.lineCap='round';c.stroke();
     oval(c,-48,3,1.7,1.18,0,ink.whaleEye);
     oval(c,-48.5,2.7,.63,.42,0,ink.whaleLight);
   }
