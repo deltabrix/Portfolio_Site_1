@@ -808,7 +808,7 @@ const JourneyOcean = (() => {
     ]
   };
   function shoals(c,s,surface,planes) {
-    const cameraDepth=s.height*.5-surface;
+    const cameraDepth=s.height*.5-surface,actorScale=s.actorScale??1;
     for(const plane of planes){
       const {depth,rate,span,tint}=plane;
       const affinity=1-smooth(unit((Math.abs(cameraDepth-depth)-260)/430));
@@ -816,24 +816,29 @@ const JourneyOcean = (() => {
       const drift=(tint%2?1:-1)*(12+12*rate),dir=drift>0?0:1;
       const cy=JourneyEnvironment.waterPlaneY(s,surface,depth,rate);
       const offset=s.travel*rate+s.time*drift+depth*.57;
-      const first=Math.floor((offset-225)/span),last=Math.floor((offset+s.width+30)/span);
+      // The station and formation centre stay in world coordinates. Only the
+      // individual fish and their distances from that centre use cast scale.
+      const margin=81*actorScale;
+      const first=Math.ceil((offset-.43*span-65-margin)/span);
+      const last=Math.floor((offset+s.width+margin)/span);
       c.save();c.globalAlpha*=affinity*(.62+rate*.48);
       for(let pod=first;pod<=last;pod++){
         const key=pod*97+depth;
         const lead=pod*span+noise(key+37)*span*.43-offset;
         const n=9+Math.floor(noise(key+87)*13);
-        const spread=55+noise(key+83)*75, centerY=cy+(noise(key+99)-.5)*81;
-        const height=10+noise(key+621)*11;
-        if(lead+spread< -12 || lead>s.width+15 || centerY+height<0 || centerY-height>s.height)continue;
+        const spread=55+noise(key+83)*75,centerX=lead+spread*.5;
+        const height=10+noise(key+621)*11,centerY=cy+(noise(key+99)-.5)*81;
+        const halfX=(spread*.5+16)*actorScale,halfY=(height+12)*actorScale;
+        if(centerX+halfX<0 || centerX-halfX>s.width || centerY+halfY<0 || centerY-halfY>s.height)continue;
         const bank=Math.sin(s.time*.49+key*.12)*4;
         for(let i=0;i<n;i++){
           const tick=key+i*89,u=i/(n-1);
-          const x=lead+u*spread+(noise(tick+21)-.5)*9;
-          if(x< -15||x>s.width+15)continue;
+          const x=centerX+((u-.5)*spread+(noise(tick+21)-.5)*9)*actorScale;
+          if(x< -15*actorScale||x>s.width+15*actorScale)continue;
           const taper=.31+.69*Math.sin(Math.PI*u);
-          const y=centerY+(noise(tick+9)*2-1)*height*taper+bank*(u-.35)
-            +3.2*Math.sin(u*4.9+s.time*.72+key)+Math.sin(s.time*1.7+i)*1.2;
-          const w=(8+rate*14)*(.72+.43*noise(tick+241)),h=w*17/42;
+          const y=centerY+((noise(tick+9)*2-1)*height*taper+bank*(u-.35)
+            +3.2*Math.sin(u*4.9+s.time*.72+key)+Math.sin(s.time*1.7+i)*1.2)*actorScale;
+          const w=(8+rate*14)*(.72+.43*noise(tick+241))*actorScale,h=w*17/42;
           const beat=Math.floor(s.time*5.7+i*.71)%3;
           c.drawImage(sardines,(dir*3+beat)*42,tint*17,42,17,x-w*.5,y-h*.5,w,h);
         }

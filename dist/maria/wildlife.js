@@ -158,7 +158,8 @@ const JourneyWildlife = (() => {
 
   function draw(c, s, surface) {
     const cameraDepth = s.height * .5 - surface;
-    const size = clamp(.69 + s.width * .00029, .79, 1.08);
+    const portraitWidth = s.actorViewportWidth ?? s.width;
+    const size = clamp(.69 + portraitWidth * .00029, .79, 1.08) * (s.actorScale ?? 1);
     for (const animal of route) {
       // The water column obscures creatures a long way above or below the
       // swimmer. This changes their visibility, independent of how big they are.
@@ -318,6 +319,12 @@ const JourneyWildlife = (() => {
     return poseBuffer;
   }
 
+  function visitorScale(animal, s) {
+    const portraitWidth = s.actorViewportWidth ?? s.width;
+    const length = clamp(portraitWidth * animal.widthFraction, animal.minWidth, animal.maxWidth);
+    return length * (s.actorScale ?? 1) / animal.span;
+  }
+
   let nextVisit = 5.6, visits = 0, previousTime = 0, passing = null;
 
   function foreground(c, s, surface) {
@@ -331,8 +338,7 @@ const JourneyWildlife = (() => {
     const cameraDepth = s.height * .5 - surface;
     if (!passing && s.time >= nextVisit && !s.air && cameraDepth > 64) {
       const animal = visitors[visits % visitors.length];
-      const length = clamp(s.width * animal.widthFraction, animal.minWidth, animal.maxWidth);
-      const size = length / animal.span;
+      const size = visitorScale(animal, s);
       const ownSpeed = animal.paint === manta ? 24 : 15;
       const lead = s.width * .65 - animal.box[0] * size + 18;
       const speed = clamp(s.travel / Math.max(1, s.time), 110, 680);
@@ -340,19 +346,29 @@ const JourneyWildlife = (() => {
       // Choose a course before entering the frame, then swim independently.
       // A player who changes direction can pass either above or below it.
       const depth = clamp(-s.altitude - (s.velocity || 0) * crossingTime * .8 + 19, 48, 1480);
-      passing = {animal, size, depth, ownSpeed, lead, travel: s.travel, time: s.time};
+      passing = {animal, depth, ownSpeed, travel: s.travel, time: s.time, span: 0, adjustment: 0};
       nextVisit = s.time + (visits % 2 ? 23 : 18.8);
       visits++;
     }
     if (!passing) return;
     const pass = passing, animal = pass.animal;
     const age = s.time - pass.time;
-    const x = s.width * .35 + pass.lead - (s.travel - pass.travel) * animal.plane - age * pass.ownSpeed;
+    const size = visitorScale(animal, s);
+    const [left, top, w, h] = animal.box;
+    const width = w * size, height = h * size;
+    // The whole pass runs from 18 units beyond the right edge to 3 beyond
+    // the left. On resize, carry its completed fraction into the new span.
+    const span = s.width + width + 21;
+    const travelled = (s.travel - pass.travel) * animal.plane + age * pass.ownSpeed;
+    if (pass.span && span !== pass.span) {
+      pass.adjustment = (travelled + pass.adjustment) * span / pass.span - travelled;
+    }
+    pass.span = span;
+    const x0 = s.width + 18 - travelled - pass.adjustment;
+    const x = x0 - left * size;
     const y = JourneyEnvironment.waterPlaneY(s, surface, pass.depth, animal.plane)
       + 7 * Math.sin(age * .59 + (animal.paint === manta ? .3 : 1.7));
-    const [left, top, w, h] = animal.box;
-    const x0 = x + left * pass.size, y0 = y + top * pass.size;
-    const width = w * pass.size, height = h * pass.size;
+    const y0 = y + top * size;
     if (x0 + width < -3) {
       passing = null;
       return;
@@ -366,7 +382,7 @@ const JourneyWildlife = (() => {
     c.translate(x, y);
     c.rotate(bodyTilt(animal, age * .83));
     c.imageSmoothingEnabled = true;
-    c.drawImage(nearPose(animal, age), left * pass.size, top * pass.size, width, height);
+    c.drawImage(nearPose(animal, age), left * size, top * size, width, height);
     c.restore();
   }
 

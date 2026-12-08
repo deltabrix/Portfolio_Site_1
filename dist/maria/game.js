@@ -28,12 +28,29 @@
   let openingAudioInterrupted = false;
   let playRequest = 0;
   let lastTime = null;
+  let lastPhonePortrait;
   function resize() {
     const {width, height} = root.getBoundingClientRect();
     const dpr = Math.min(devicePixelRatio || 1, 1.75);
     state.scale = Math.max(.48, height / 760);
     state.width = width / state.scale;
     state.height = height / state.scale;
+    // Keep the camera height-based, but size the cast against the portrait
+    // viewport in CSS pixels. A mobile browser's bars can change height on turn.
+    let portraitWidth = Math.min(width, height);
+    let portraitHeight = Math.max(width, height);
+    if (matchMedia('(pointer: coarse)').matches) {
+      const displayLength = Math.max(screen.width, screen.height);
+      if (width <= height && Math.abs(width - Math.min(screen.width, screen.height)) <= 1) {
+        lastPhonePortrait = {width, height, displayLength};
+      } else if (lastPhonePortrait?.displayLength === displayLength && Math.abs(width - displayLength) <= 1) {
+        portraitWidth = lastPhonePortrait.width;
+        portraitHeight = lastPhonePortrait.height;
+      }
+    }
+    const portraitScale = Math.max(.48, portraitHeight / 760);
+    state.actorViewportWidth = portraitWidth / portraitScale;
+    state.actorScale = portraitScale / state.scale;
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(state.scale * dpr, 0, 0, state.scale * dpr, 0, 0);

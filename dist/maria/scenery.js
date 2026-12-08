@@ -213,7 +213,8 @@ const JourneyArt = (() => {
     const anticipation = Math.sin(Math.PI * clamp(progress / .12, 0, 1));
     const landing = Math.sin(Math.PI * clamp((progress - .84) / .16, 0, 1));
     const lift = 4 * arcTime * (1 - arcTime);
-    const size = cover ? Math.min(portrait ? 1.03 : 1.44, s.width / 345) : clamp(s.width / 680, .74, 1.12);
+    const size = cover ? Math.min(portrait ? 1.03 : 1.44, s.width / 345)
+      : clamp((s.actorViewportWidth ?? s.width) / 680, .74, 1.12) * (s.actorScale ?? 1);
     const swimPitch = clamp(-s.velocity * .0014, -.21, .15);
     // Level out by the instant Maria lets go and changes to her flying pose.
     const angle = swimPitch * (1 - ease(Math.min(blend / .36, 1)));

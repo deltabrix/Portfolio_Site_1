@@ -123,7 +123,7 @@ const JourneyPelagic = (() => {
   const school=[[-205,112,.70],[157,-108,.82],[0,25,1],[-296,-34,.78]];
   function draw(c,s,surface) {
     if(surface>s.height+18)return;
-    const currentLap=Math.floor(s.travel/circuit);
+    const currentLap=Math.floor(s.travel/circuit),actorScale=s.actorScale??1;
     const move = reduced.matches ? .22 : 1;
     for(let lap=currentLap-1;lap<=currentLap+1;lap++){
       for(let i=0;i<stations.length;i++){
@@ -131,20 +131,20 @@ const JourneyPelagic = (() => {
         const seed=lap*2.17+i*1.71;
         const center=lap*circuit+group.at+Math.sin(seed)*235;
         const gx=s.width*.5+(center-s.travel)*z;
-        if(gx < -135 || gx > s.width+135)continue;
+        if(gx < -135*actorScale || gx > s.width+135*actorScale)continue;
         const depth=group.depth+Math.sin(seed*1.79)*84;
         const gy=JourneyEnvironment.waterPlaneY(s,surface,depth,z);
-        if(gy < -110 || gy>s.height+110 || gy<surface-100)continue;
+        if(gy < -110*actorScale || gy>s.height+110*actorScale || gy<surface-100*actorScale)continue;
         const offsets=group.squid?school:medusae;
         const dir=(lap+i)%2===0?1:-1;
         for(let j=0;j<group.count;j++){
           const member=offsets[j],phase=s.time*(group.squid?2.85:2.25)+j*1.73+seed;
           const drift=Math.sin(s.time*(group.squid ? .48 : .31)+seed+j*.19);
           const thrust=group.squid?Math.sin(phase-.5)*7:Math.cos(phase)*2;
-          const x=gx+z*(dir*member[0]+(drift*26+thrust)*move);
-          const localDepth=depth+member[1]+(drift*(group.squid?17:28)-Math.cos(phase)*6)*move;
-          const y=JourneyEnvironment.waterPlaneY(s,surface,localDepth,z);
-          const scale=z*4.45*member[2];
+          const x=gx+z*actorScale*(dir*member[0]+(drift*26+thrust)*move);
+          const localDepth=member[1]+(drift*(group.squid?17:28)-Math.cos(phase)*6)*move;
+          const y=gy+z*actorScale*localDepth;
+          const scale=z*4.45*member[2]*actorScale;
           if(x < -42*scale || x>s.width+42*scale || y < -46*scale || y>s.height+26*scale)continue;
           c.save();c.translate(x,y);
           c.rotate(group.squid ? -.13*dir + .04*drift*move : .09*dir + .045*drift*move);
