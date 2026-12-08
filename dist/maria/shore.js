@@ -54,13 +54,14 @@ const JourneyShore = (() => {
   const wrap = (value, period) => ((value % period) + period) % period;
   const travel = s => s.shoreTravel ?? s.travel;
   const loaded = image => image.complete && image.naturalWidth > 0;
+  const solarRadius = height => clamp(height * .04, 22.4, 35.2);
 
   function sunX(s) {
     return s.width * (.185 + .042 * Math.sin(travel(s) * .00013));
   }
 
   // Bake the chromatic falloff once. Only scattered light is translucent
-  // over the moving cloud painting; the small disc has its own soft limb.
+  // over the moving cloud painting; the disc has its own soft limb.
   const solarDisc = document.createElement('canvas');
   solarDisc.width = solarDisc.height = 384;
   const solarPaint = solarDisc.getContext('2d');
@@ -73,14 +74,15 @@ const JourneyShore = (() => {
   glow.addColorStop(1, 'rgba(248,143,113,0)');
   solarPaint.fillStyle = glow;
   solarPaint.fillRect(0, 0, solarDisc.width, solarDisc.height);
-  const core = solarPaint.createRadialGradient(middle, middle, 0, middle, middle, 28);
+  const coreRadius = 45;
+  const core = solarPaint.createRadialGradient(middle, middle, 0, middle, middle, coreRadius);
   core.addColorStop(0, 'rgba(255,237,191,.97)');
   core.addColorStop(.72, 'rgba(255,233,179,.96)');
   core.addColorStop(.88, 'rgba(255,227,164,.94)');
   core.addColorStop(.94, 'rgba(255,222,155,.79)');
   core.addColorStop(1, 'rgba(255,215,146,0)');
   solarPaint.fillStyle = core;
-  solarPaint.fillRect(middle - 28, middle - 28, 56, 56);
+  solarPaint.fillRect(middle - coreRadius, middle - coreRadius, coreRadius * 2, coreRadius * 2);
 
   // The broader atmospheric light has an elliptical footprint along the horizon.
   // It stays behind the clouds; the existing solar disc supplies the small aureole.
@@ -137,8 +139,7 @@ const JourneyShore = (() => {
     c.drawImage(atmosphere, sunX(s) - glowWidth * .51, discY - glowHeight * .46,
       glowWidth, glowHeight);
     paintClouds(c, s, shoreY);
-    const radius = clamp(h * .025, 14, 22);
-    const extent = radius * middle / 28;
+    const extent = solarRadius(h) * middle / coreRadius;
     c.drawImage(solarDisc, sunX(s) - extent, discY - extent, extent * 2, extent * 2);
     if (loaded(plane)) {
       const cycle = s.width + 580;
@@ -188,7 +189,8 @@ const JourneyShore = (() => {
     const behindMansion = loaded(mansion) && bankX > residence.x + 4 && bankX < residence.x + residence.width - 4;
     const skyline = behindMansion ? Math.min(roofY, residence.top + 9) : roofY;
     const disc = waterline - Math.min(116, s.height * .147) / zoom;
-    const fraction = clamp((skyline - disc + 7) / 30, 0, 1);
+    const diameter = 2 * solarRadius(s.height) / zoom;
+    const fraction = clamp(.5 + (skyline - disc - 8) / diameter, 0, 1);
     return fraction * fraction * (3 - 2 * fraction);
   }
 

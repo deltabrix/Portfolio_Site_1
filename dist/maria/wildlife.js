@@ -366,6 +366,15 @@ const JourneyWildlife = (() => {
     return length * (s.actorScale ?? 1) / animal.span;
   }
 
+  function visitorMinDepth(animal, s, size) {
+    const [, top, width] = animal.box;
+    const upperExtent = (-top + width * .05) * size;
+    // Reserve room for tilt, vertical drift and the strongest foreground
+    // parallax that can occur while the surface is still on screen.
+    const parallax = (s.height * .5 + 18) * (animal.plane - 1);
+    return (96 + 7 + upperExtent + parallax) / animal.plane;
+  }
+
   let nextVisit = 5.6, visits = 0, previousTime = 0, passing = null;
 
   function foreground(c, s, surface) {
@@ -377,7 +386,7 @@ const JourneyWildlife = (() => {
     previousTime = s.time;
     if (s.mode === 'opening' || s.mode === 'intro') return;
     const cameraDepth = s.height * .5 - surface;
-    if (!passing && s.time >= nextVisit && !s.air && cameraDepth > 64) {
+    if (!passing && s.time >= nextVisit && Math.min(cameraDepth, -s.altitude) > 240) {
       const animal = visitors[visits % visitors.length];
       const size = visitorScale(animal, s);
       const ownSpeed = animal.paint === manta ? 24 : 15;
@@ -386,7 +395,7 @@ const JourneyWildlife = (() => {
       const crossingTime = lead / (speed * animal.plane + ownSpeed);
       // Choose a course before entering the frame, then swim independently.
       // A player who changes direction can pass either above or below it.
-      const depth = clamp(-s.altitude - (s.velocity || 0) * crossingTime * .8 + 19, 48, 1480);
+      const depth = clamp(-s.altitude - (s.velocity || 0) * crossingTime * .8 + 19, visitorMinDepth(animal, s, size), 1480);
       passing = {animal, depth, ownSpeed, travel: s.travel, time: s.time, span: 0, adjustment: 0};
       nextVisit = s.time + (visits % 2 ? 23 : 18.8);
       visits++;
@@ -407,19 +416,16 @@ const JourneyWildlife = (() => {
     pass.span = span;
     const x0 = s.width + 18 - travelled - pass.adjustment;
     const x = x0 - left * size;
-    const y = JourneyEnvironment.waterPlaneY(s, surface, pass.depth, animal.plane)
+    const depth = Math.max(pass.depth, visitorMinDepth(animal, s, size));
+    const y = JourneyEnvironment.waterPlaneY(s, surface, depth, animal.plane)
       + 7 * Math.sin(age * .59 + (animal.paint === manta ? .3 : 1.7));
     const y0 = y + top * size;
     if (x0 + width < -3) {
       passing = null;
       return;
     }
-    if (x0 > s.width || y0 > s.height || y0 + height < Math.max(0, surface - 18)) return;
+    if (x0 > s.width || y0 > s.height || y0 + height < 0) return;
     c.save();
-    if (y0 < surface + 18) {
-      c.clip(JourneyEnvironment.belowSurface(s, surface,
-        Math.max(-8, x0 - 2), Math.min(s.width + 8, x0 + width + 2), y0 + height + 2));
-    }
     c.translate(x, y);
     c.rotate(bodyTilt(animal, age * .83));
     c.imageSmoothingEnabled = true;

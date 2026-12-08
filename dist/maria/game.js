@@ -14,6 +14,7 @@
   const forwardPace = 1.4;
   const riseSpeed = 340.6;
   const sinkSpeed = 73.2;
+  const airSinkSpeed = 110;
   const chewDuration = .52;
   const state = {
     mode: 'opening', altitude: startAltitude, camera: startAltitude, minAltitude: -1450, maxAltitude: 480,
@@ -92,7 +93,9 @@
     state.travel += dt * speed;
     if (surfaceY() > -18) state.shoreTravel += dt * speed;
     state.elapsed += dt;
-    let targetSpeed = state.held ? riseSpeed : -sinkSpeed;
+    // Ease into the underwater sink rate as the swimmer approaches the waves.
+    const descent = sinkSpeed + (airSinkSpeed - sinkSpeed) * clamp(state.altitude / 72, 0, 1);
+    let targetSpeed = state.held ? riseSpeed : -descent;
     targetSpeed = clamp(targetSpeed, (state.minAltitude - state.altitude) * 2, (state.maxAltitude - state.altitude) * 2);
     state.velocity = smooth(state.velocity, targetSpeed, 4, dt);
     state.altitude = clamp(state.altitude + state.velocity * dt, state.minAltitude, state.maxAltitude);
