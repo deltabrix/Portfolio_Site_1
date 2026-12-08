@@ -10,15 +10,19 @@
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
   const smooth = (from, to, rate, dt) => from + (to - from) * (1 - Math.exp(-rate * dt));
   const startAltitude = -710;
+  const entranceDuration = 1;
   const chewDuration = .52;
   const state = {
     mode: 'opening', altitude: startAltitude, camera: startAltitude, minAltitude: -1450, maxAltitude: 480,
-    velocity: 0, travel: 0, time: 0,
+    velocity: 0, travel: 0, shoreTravel: 0, time: 0,
     air: false, wings: 0, mount: 0, bite: 0, held: false, sound: true,
     width: 0, height: 0, scale: 1, clothPhase: 0, hairPhase: 0, elapsed: 0,
     splashAge: Infinity, splashOffset: 0, splashTravel: 0, splashStrength: 1,
   };
   const music = $('bgm');
+  const pauseButton = $('pause');
+  const pauseOverlay = $('pause-overlay');
+  const resumeButton = $('resume');
   const letter = $('birthday-letter');
   const envelope = $('birthday-envelope');
   let effects;
@@ -54,6 +58,7 @@
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
     ctx.setTransform(state.scale * dpr, 0, 0, state.scale * dpr, 0, 0);
+    JourneyOcean.resize(state);
   }
 
   function surfaceY() {
@@ -73,10 +78,14 @@
     state.clothPhase = (state.clothPhase + dt * cadence) % 1;
     // Loose hair follows a separate clock, with more drag underwater.
     state.hairPhase = (state.hairPhase + dt * (.76 + .38 * wind)) % 1;
-    // Keep the faster pace of the previous descent throughout the journey.
-    const speed = clamp(state.width * .45, 255, 635) * (reducedMotion ? .62 : 1);
+    const baseSpeed = clamp(state.width * .45, 255, 635) * (reducedMotion ? .62 : 1);
+    // Build up the extra forward speed just above the waterline.
+    const takeoff = clamp((state.altitude - 24) / 72, 0, 1);
+    const flightPace = takeoff * takeoff * (3 - 2 * takeoff);
+    const speed = baseSpeed * (1 + .30 * flightPace);
     const first = state.elapsed === 0;
     state.travel += dt * speed;
+    if (surfaceY() > -18) state.shoreTravel += dt * speed;
     state.elapsed += dt;
     let targetSpeed = state.held ? 262 : -61;
     targetSpeed = clamp(targetSpeed, (state.minAltitude - state.altitude) * 2, (state.maxAltitude - state.altitude) * 2);
@@ -108,12 +117,20 @@
   function render() {
     const surface = surfaceY();
     const pose = JourneyArt.pose(state, surface);
+    let arrival = pose;
+    if (!reducedMotion && state.elapsed < entranceDuration) {
+      // Clear the left edge with the entire pair, including the turtle's head.
+      // Only the pair and its wake slide in. Collectibles stay in world space.
+      const startX = -180 * pose.size - 4;
+      const remaining = 1 - state.elapsed / entranceDuration;
+      arrival = {...pose, x: pose.x + (startX - pose.x) * remaining ** 3};
+    }
     JourneyEnvironment.background(ctx, state, surface);
     JourneyEnvironment.foreground(ctx, state, surface);
     JourneyParticles.draw(ctx, state, surface, reducedMotion);
-    JourneyArt.wake(ctx, state, pose, surface);
+    JourneyArt.wake(ctx, state, arrival, surface);
     JourneyTreats.draw(ctx, state, pose, surface);
-    JourneyArt.characters(ctx, state, pose, reducedMotion, surface);
+    JourneyArt.characters(ctx, state, arrival, reducedMotion, surface);
     JourneyWildlife.foreground(ctx, state, surface);
     JourneyEnvironment.surfaceFinish(ctx, state, surface);
     JourneyArt.splash(ctx, state, pose, surface);
@@ -144,7 +161,7 @@
       }
       return;
     }
-    const next = foreground ? 'playing' : 'suspended';
+    const next = pauseOverlay.hidden ? (foreground ? 'playing' : 'suspended') : 'paused';
     if (state.mode === next) return;
     state.mode = next;
     lastTime = null;
@@ -152,8 +169,21 @@
     syncAudio();
   }
 
+  function setPaused(paused) {
+    if (state.mode === 'opening' || letter.open) return;
+    pauseOverlay.hidden = !paused;
+    const label = paused ? 'Resume game' : 'Pause game';
+    pauseButton.setAttribute('aria-label', label);
+    pauseButton.setAttribute('aria-expanded', String(paused));
+    pauseButton.title = label;
+    canvas.inert = paused;
+    envelope.inert = paused;
+    setForeground(foreground);
+    (paused ? resumeButton : canvas).focus({preventScroll: true});
+  }
+
   root.addEventListener('pointerdown', e => {
-    if (state.mode === 'opening') return;
+    if (state.mode === 'opening' || state.mode === 'paused') return;
     if (e.target.closest('button') || (e.pointerType === 'mouse' && e.button !== 0)) return;
     if (document.hidden || letter.open) return;
     setForeground(true);
@@ -176,7 +206,7 @@
   root.addEventListener('lostpointercapture', release);
 
   document.addEventListener('keydown', e => {
-    if (state.mode === 'opening') return;
+    if (state.mode === 'opening' || state.mode === 'paused') return;
     if (e.code !== 'Space' && e.code !== 'ArrowUp') return;
     if (document.hidden || letter.open || (e.code === 'Space' && e.target.closest('button'))) return;
     e.preventDefault();
@@ -304,8 +334,11 @@
     syncAudio();
   });
 
+  pauseButton.addEventListener('click', () => setPaused(pauseOverlay.hidden));
+  resumeButton.addEventListener('click', () => setPaused(false));
+
   envelope.addEventListener('click', () => {
-    if (envelope.hidden || letter.open) return;
+    if (envelope.hidden || letter.open || state.mode === 'paused') return;
     clearInput();
     letter.showModal();
     envelope.classList.add('is-read');
@@ -325,7 +358,11 @@
 
   resize();
   JourneyTreats.reset();
+  // Start fetching and decoding the paintings during the beach opening. On a
+  // slow connection the first underwater layer takes priority; other layers
+  // paint as soon as they arrive without delaying the player's first touch.
   const spritesReady = JourneyArt.ready.catch(error => console.error(error));
+  const firstReef = JourneyOcean.ready;
   beachStart.then(async ({playback}) => {
     if (foreground) resumeEffects();
     // On slow connections keep the painting visible until the music starts.
@@ -340,7 +377,10 @@
         syncSoundButton();
       }
     });
-    await Promise.all([musicReady, spritesReady]);
+    let artworkTimer;
+    const artworkLimit = new Promise(resolve => { artworkTimer = setTimeout(resolve, 3000); });
+    await Promise.all([musicReady, spritesReady, Promise.race([firstReef, artworkLimit])]);
+    clearTimeout(artworkTimer);
     state.mode = foreground && !document.hidden ? 'playing' : 'suspended';
     lastTime = null;
     render();

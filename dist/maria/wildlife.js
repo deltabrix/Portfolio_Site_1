@@ -144,11 +144,11 @@ const JourneyWildlife = (() => {
 
   const route = [
     { station: 0, plane: .175, depth: 42, visible: [100, 335, 1030, 1360],
-      width: 291, span: 185, phase: 0, alpha: .83, paint: orca },
-    { station: 1830, plane: .225, depth: 110, visible: [-250, -80, 495, 770],
-      width: 154, span: 132, phase: 9.8, alpha: .79, paint: manta },
+      name: 'orca', width: 291, span: 185, beat: 1.65, phase: 0, alpha: .91, paint: orca },
+    { station: 1830, plane: .225, depth: 20, visible: [-250, -80, 495, 770],
+      name: 'manta', width: 154, span: 132, beat: 1.52, phase: 9.8, alpha: .87, paint: manta },
     { station: 3980, plane: .137, depth: 38, visible: [635, 930, 1590, 1850],
-      width: 374, span: 222, phase: 18.4, alpha: .83, paint: spermWhale },
+      name: 'sperm-whale', width: 374, span: 222, beat: 1.22, phase: 18.4, alpha: .90, paint: spermWhale },
   ];
 
   function fade(from, to, value) {
@@ -184,7 +184,12 @@ const JourneyWildlife = (() => {
         c.translate(x, y);
         c.scale(animal.paint === spermWhale ? -scale : scale, scale);
         c.globalAlpha *= animal.alpha * visibility;
-        animal.paint(c, t);
+        if (animal.art.sheet) {
+          c.rotate(bodyTilt(animal, t));
+          c.drawImage(paintedPose(animal.art, t, animal.beat), ...animal.art.rect);
+        } else {
+          animal.paint(c, t);
+        }
         c.restore();
       }
     }
@@ -219,27 +224,77 @@ const JourneyWildlife = (() => {
       else setTimeout(prepare, 48);
     });
   }
+  // Crops in animal-local coordinates. Motion, camera projection and the
+  // foreground journey use their original pivots and encounter bounds.
+  const paintedBounds = {
+    orca: [-91, -40, 198, 73],
+    manta: [-63, -42, 168, 70],
+    'sperm-whale': [-110, -31, 244, 67],
+  };
+
+  function loadPaintedAtlas(name, near) {
+    const art = {rect: paintedBounds[name]};
+    const image = new Image();
+    image.decoding = 'async';
+    image.fetchPriority = name === 'orca' && !near ? 'auto' : 'low';
+    art.ready = new Promise(resolve => {
+      image.onload = async () => {
+        // A single sheet contains sixteen individually posed watercolours.
+        art.cellWidth = image.naturalWidth / 4;
+        art.cellHeight = image.naturalHeight / 4;
+        if (typeof createImageBitmap === 'function') {
+          try {
+            art.sheet = await createImageBitmap(image);
+          } catch { /* Reuse the decoded image in browsers without bitmap support. */ }
+        }
+        if (!art.sheet) {
+          art.sheet = image;
+          warmup = warmup.then(() => warmSheet(art));
+        }
+        resolve();
+      };
+      image.onerror = resolve;
+    });
+    image.src = 'art/play/visitors/giant-' + name + (near ? '-near' : '') + '.webp';
+    return art;
+  }
+
+  for (const animal of route) animal.art = loadPaintedAtlas(animal.name, false);
   for (const animal of visitors) {
+    animal.art = loadPaintedAtlas(animal.name, true);
     animal.cellWidth = Math.ceil(animal.box[2] * cellDensity);
     animal.cellHeight = Math.ceil(animal.box[3] * cellDensity);
-    const image = new Image();
-    image.fetchPriority = 'low';
-    image.decoding = 'async';
-    image.onload = async () => {
-      if (typeof createImageBitmap === 'function') {
-        try {
-          animal.sheet = await createImageBitmap(image);
-          return;
-        } catch { /* Use the decoded image if bitmap creation is unavailable. */ }
-      }
-      animal.sheet = image;
-      warmup = warmup.then(() => warmSheet(animal));
-    };
-    image.src = 'art/play/visitors/' + animal.name + '.webp';
   }
 
   function bodyTilt(animal, t) {
-    return animal.paint === manta ? .046 * Math.sin(t * .59) : .019 * Math.sin(t * .56);
+    if (animal.name === 'orca') return .024 * Math.sin(t * .78);
+    return animal.name === 'manta' ? .046 * Math.sin(t * .59) : .019 * Math.sin(t * .56);
+  }
+
+  function paintedPose(art, time, beat) {
+    const tick = Math.floor(time * 30);
+    if (art.tick === tick) return art.pose;
+    if (!art.pose) {
+      art.pose = document.createElement('canvas');
+      art.pose.width = art.cellWidth;
+      art.pose.height = art.cellHeight;
+      art.mixer = art.pose.getContext('2d');
+      art.sheetUsed = true;
+    }
+    art.tick = tick;
+    const phase = ((tick / 30 * beat / tau * 16) % 16 + 16) % 16;
+    const frame = Math.floor(phase), weight = Math.round((phase - frame) * 255);
+    const w = art.cellWidth, h = art.cellHeight, c = art.mixer;
+    c.globalCompositeOperation = 'copy';
+    c.globalAlpha = (255 - weight) / 255;
+    c.drawImage(art.sheet, (frame % 4) * w, Math.floor(frame / 4) * h, w, h, 0, 0, w, h);
+    if (weight) {
+      const next = (frame + 1) % 16;
+      c.globalCompositeOperation = 'lighter';
+      c.globalAlpha = weight / 255;
+      c.drawImage(art.sheet, (next % 4) * w, Math.floor(next / 4) * h, w, h, 0, 0, w, h);
+    }
+    return art.pose;
   }
 
   // If an image is delayed or unavailable, paint just the two adjacent poses.
@@ -282,39 +337,25 @@ const JourneyWildlife = (() => {
 
   const poseBuffer = document.createElement('canvas');
   const mixer = poseBuffer.getContext('2d');
-  let lastVisitor, lastTick = -1, lastReady;
-  function drawCel(animal, index, ready) {
-    const w = animal.cellWidth, h = animal.cellHeight;
-    if (ready) {
-      animal.sheetUsed = true;
-      mixer.drawImage(animal.sheet, (index % 4) * w, Math.floor(index / 4) * h, w, h, 0, 0, w, h);
-    } else {
-      mixer.drawImage(fallbackCel(animal, index), 0, 0);
-    }
-  }
-
-  function nearPose(animal, age) {
+  let lastVisitor, lastTick = -1;
+  function fallbackPose(animal, age) {
     const tick = Math.floor(age * 30);
-    const ready = Boolean(animal.sheet);
-    if (animal === lastVisitor && tick === lastTick && ready === lastReady) return poseBuffer;
+    if (animal === lastVisitor && tick === lastTick) return poseBuffer;
     if (animal !== lastVisitor) {
       poseBuffer.width = animal.cellWidth;
       poseBuffer.height = animal.cellHeight;
     }
     lastVisitor = animal;
-    lastReady = ready;
     lastTick = tick;
     const phase = (tick / 30 * .83 * animal.beat / tau * 16) % 16;
     const index = Math.floor(phase), weight = Math.round((phase - index) * 255);
-    // Interpolate premultiplied colours on an isolated surface. Where both
-    // poses cover the body their alpha sums to 255, including mid-stroke.
     mixer.globalCompositeOperation = 'copy';
     mixer.globalAlpha = (255 - weight) / 255;
-    drawCel(animal, index, ready);
+    mixer.drawImage(fallbackCel(animal, index), 0, 0);
     if (weight) {
       mixer.globalCompositeOperation = 'lighter';
       mixer.globalAlpha = weight / 255;
-      drawCel(animal, (index + 1) % 16, ready);
+      mixer.drawImage(fallbackCel(animal, (index + 1) % 16), 0, 0);
     }
     return poseBuffer;
   }
@@ -382,9 +423,19 @@ const JourneyWildlife = (() => {
     c.translate(x, y);
     c.rotate(bodyTilt(animal, age * .83));
     c.imageSmoothingEnabled = true;
-    c.drawImage(nearPose(animal, age), left * size, top * size, width, height);
+    // Keep one appearance throughout this pass even if a slow connection
+    // finishes decoding its sheet while the animal crosses the swimmer.
+    pass.painted ??= Boolean(animal.art.sheet);
+    if (pass.painted) {
+      const rect = animal.art.rect;
+      c.scale(size, size);
+      c.drawImage(paintedPose(animal.art, age * .83, animal.beat), ...rect);
+    } else {
+      c.drawImage(fallbackPose(animal, age), left * size, top * size, width, height);
+    }
     c.restore();
   }
 
-  return {draw, foreground};
+  const ready = Promise.all([...route, ...visitors].map(animal => animal.art.ready));
+  return {ready, draw, foreground};
 })();

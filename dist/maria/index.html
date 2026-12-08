@@ -4,24 +4,30 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#000000">
+  <meta name="application-version" content="2">
   <meta name="description" content="Swim with Maria and her turtle, then fly over Moscow.">
   <title>Maria’s Adventure</title>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'%3E%3Crect width='80' height='80' rx='24' fill='%23296064'/%3E%3Cellipse cx='39' cy='42' rx='22' ry='16' fill='%23dce4b5'/%3E%3Ccircle cx='65' cy='39' r='8' fill='%23dce4b5'/%3E%3C/svg%3E">
-  <link rel="stylesheet" href="style.css?v=14">
+  <link rel="stylesheet" href="style.css?v=25pause">
   <link rel="preload" as="image" type="image/webp" media="(orientation: landscape)" href="art/play/opening/beach-landscape.webp" fetchpriority="high">
   <link rel="preload" as="image" type="image/webp" media="(orientation: portrait)" href="art/play/opening/beach-portrait.webp" fetchpriority="high">
-  <link rel="preload" as="image" type="image/webp" href="art/play/cloth/swim-cloth.webp">
+  <link rel="preload" as="image" type="image/webp" href="art/play/cloth/swim-cloth.webp" fetchpriority="high">
+  <link rel="preload" as="image" type="image/webp" href="art/play/hair/swim-base.webp">
+  <link rel="preload" as="image" type="image/webp" href="art/play/hair/swim-locks.webp">
+  <link rel="preload" as="image" type="image/webp" href="art/play/shell.webp">
+  <link rel="preload" as="image" type="image/webp" href="art/play/flipper.webp">
   <link rel="preload" as="image" type="image/webp" href="art/play/cloth/flight-cloth.webp">
-  <script src="shore.js?v=11" defer></script>
-  <script src="wildlife.js?v=18" defer></script>
-  <script src="pelagic.js?v=18" defer></script>
-  <script src="ocean.js?v=18" defer></script>
-  <script src="environment.js?v=15" defer></script>
-  <script src="particles.js?v=7" defer></script>
   <script src="scenery.js?v=18" defer></script>
+  <script src="shore.js?v=21layers" defer></script>
+  <script src="wildlife.js?v=19" defer></script>
+  <script src="pelagic.js?v=19" defer></script>
+  <script src="seabed-light.js?v=20" defer></script>
+  <script src="ocean.js?v=27adaptive" defer></script>
+  <script src="environment.js?v=27crest" defer></script>
+  <script src="particles.js?v=7" defer></script>
   <script src="collectibles.js?v=12" defer></script>
   <script src="birthday-confetti.js?v=12" defer></script>
-  <script src="game.js?v=18" defer></script>
+  <script src="game.js?v=27swimperf" defer></script>
 </head>
 <body>
   <main id="adventure" class="opening" aria-label="Maria’s Adventure">
@@ -75,6 +81,18 @@
       </div>
       <button id="sound" class="icon-button sound-on" type="button" aria-label="Mute sound" aria-pressed="true" title="Mute sound">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path class="sound-wave" d="M15 8c3 2 3 6 0 8m3-11c5 4 5 10 0 14"/><path class="sound-off" d="m16 9 6 6m0-6-6 6"/></svg>
+      </button>
+      <button id="pause" class="icon-button" type="button" aria-label="Pause game" aria-controls="pause-overlay" aria-expanded="false" title="Pause game">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+          <path class="pause-bars" d="M7 5h3.5v14H7zm6.5 0H17v14h-3.5z"/>
+          <path class="pause-play" d="M8 5.5v13l11-6.5z"/>
+        </svg>
+      </button>
+    </div>
+    <div id="pause-overlay" role="group" aria-label="Game paused" hidden>
+      <button id="resume" class="icon-button resume-button" type="button">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.5v13l11-6.5z"/></svg>
+        <span>Resume</span>
       </button>
     </div>
     <dialog id="birthday-letter" aria-labelledby="birthday-greeting">

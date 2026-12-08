@@ -50,6 +50,7 @@ body {margin: 0; overflow: hidden}
 }
 .hud {
   position: absolute;
+  z-index: 2;
   top: max(20px, env(safe-area-inset-top));
   right: max(4.5%, env(safe-area-inset-right));
   display: flex;
@@ -79,6 +80,32 @@ body {margin: 0; overflow: hidden}
 .icon-button svg {width: 19px; height: 19px}
 .sound-wave, .sound-on .sound-off {display: none}
 .sound-on .sound-wave {display: block}
+
+.pause-play, #pause[aria-expanded="true"] .pause-bars {display: none}
+#pause[aria-expanded="true"] .pause-play {display: block}
+#pause-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  background: #081b2d80;
+}
+#pause-overlay[hidden] {display: none}
+.icon-button.resume-button {
+  display: inline-flex;
+  justify-content: center;
+  gap: 10px;
+  width: auto;
+  min-height: 56px;
+  padding: 0 25px 0 22px;
+  background: #203747;
+  border-color: #f5e8d48c;
+  box-shadow: 0 8px 24px #081b2d66;
+  font: 600 17px/1 Arial, Helvetica, sans-serif;
+}
+@media (hover: hover) {.icon-button.resume-button:hover {background: #30495b}}
+
 .score {
   display: flex;
   align-items: center;
@@ -133,6 +160,7 @@ body {margin: 0; overflow: hidden}
 }
 #birthday-envelope:not(.is-read) .envelope-art {animation: envelope-wiggle 5s ease-in-out infinite}
 #birthday-envelope.is-read .envelope-art {opacity: .92}
+#birthday-envelope[inert] .envelope-art {animation-play-state: paused}
 #birthday-envelope:focus-visible {outline: 2px solid #fff3c7; outline-offset: 1px}
 @keyframes envelope-wiggle {
   0%, 4%, 22%, 100% {transform: rotate(0)}
@@ -249,6 +277,9 @@ body {margin: 0; overflow: hidden}
 @media (max-height: 520px) {
   #birthday-envelope {inset-block-start: max(9px, env(safe-area-inset-top))}
   .birthday-card {min-height: min(80vh, 232px); padding-block: 22px; row-gap: 10px}
+}
+@media (max-width: 410px) {
+  #birthday-envelope {inset-block-start: calc(max(20px, env(safe-area-inset-top)) + 54px)}
 }
 @media (prefers-reduced-motion: reduce) {
   #birthday-envelope:not(.is-read) .envelope-art {animation: none}
