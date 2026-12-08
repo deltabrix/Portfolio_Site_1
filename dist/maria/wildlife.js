@@ -190,59 +190,132 @@ const JourneyWildlife = (() => {
   }
 
   const visitors = [
-    { paint: manta, span: 132, box: [-59, -78, 160, 156], plane: 1.13,
-      widthFraction: .55, minWidth: 185, maxWidth: 273, beat: 1.52, opacity: .69 },
-    { paint: spermWhale, span: 222, box: [-114, -48, 255, 99], plane: 1.09,
-      widthFraction: .89, minWidth: 324, maxWidth: 485, beat: 1.22, opacity: .72 },
+    { name: 'manta', paint: manta, span: 132, box: [-59, -78, 160, 156], plane: 1.13,
+      widthFraction: .83, minWidth: 280, maxWidth: 410, softness: 1.7, beat: 1.52 },
+    { name: 'sperm-whale', paint: spermWhale, span: 222, box: [-114, -48, 255, 99], plane: 1.09,
+      widthFraction: 1.34, minWidth: 490, maxWidth: 730, softness: 1.9, beat: 1.22 },
   ];
-  const silhouettes = new Map();
 
-  // Cache eight poses of each passing silhouette at its natural resolution.
-  // The soft edge is baked. A live encounter only blits one small canvas.
-  function nearCel(animal, frame) {
-    if (!silhouettes.has(animal)) silhouettes.set(animal, []);
-    const cels = silhouettes.get(animal);
-    if (cels[frame]) return cels[frame];
-    const [left, top, w, h] = animal.box;
-    const painted = document.createElement('canvas');
-    painted.width = w;
-    painted.height = h;
-    const c = painted.getContext('2d');
-    const time = tau * frame / (8 * animal.beat);
-    c.translate(-left, -top);
-    // Keep the secondary body tilt continuous through the eight-cel loop.
-    c.rotate(animal.paint === manta ? -.046 * Math.sin(time * .59) : -.019 * Math.sin(time * .56));
-    animal.paint(c, time);
-    c.setTransform(1, 0, 0, 1, 0, 0);
-    const shade = c.createLinearGradient(0, 0, w * .12, h);
-    shade.addColorStop(0, '#1b4659');
-    shade.addColorStop(1, '#102e40');
-    c.globalCompositeOperation = 'source-atop';
-    c.globalAlpha = .92;
+  const cellDensity = 2.5;
+  // Older browsers that cannot prepare an ImageBitmap may defer rasterization
+  // until the first canvas draw. Warm those sheets in separate idle turns.
+  let warmup = Promise.resolve();
+  function warmSheet(animal) {
+    return new Promise(resolve => {
+      const prepare = () => {
+        if (!animal.sheetUsed) {
+          const tile = document.createElement('canvas');
+          const w = tile.width = animal.cellWidth, h = tile.height = animal.cellHeight;
+          const ctx = tile.getContext('2d');
+          ctx.drawImage(animal.sheet, 0, 0, w, h, 0, 0, w, h);
+          // A privacy setting may disable the optional readback.
+          try { ctx.getImageData(0, 0, 1, 1); } catch {}
+          tile.width = tile.height = 1;
+        }
+        resolve();
+      };
+      if (typeof requestIdleCallback === 'function') requestIdleCallback(prepare);
+      else setTimeout(prepare, 48);
+    });
+  }
+  for (const animal of visitors) {
+    animal.cellWidth = Math.ceil(animal.box[2] * cellDensity);
+    animal.cellHeight = Math.ceil(animal.box[3] * cellDensity);
+    const image = new Image();
+    image.fetchPriority = 'low';
+    image.decoding = 'async';
+    image.onload = async () => {
+      if (typeof createImageBitmap === 'function') {
+        try {
+          animal.sheet = await createImageBitmap(image);
+          return;
+        } catch { /* Use the decoded image if bitmap creation is unavailable. */ }
+      }
+      animal.sheet = image;
+      warmup = warmup.then(() => warmSheet(animal));
+    };
+    image.src = 'art/play/visitors/' + animal.name + '.webp';
+  }
+
+  function bodyTilt(animal, t) {
+    return animal.paint === manta ? .046 * Math.sin(t * .59) : .019 * Math.sin(t * .56);
+  }
+
+  // If an image is delayed or unavailable, paint just the two adjacent poses.
+  // This uses the same sampling grid as the sheets, including on mobile WebKit.
+  const outline = document.createElement('canvas');
+  const spareCels = [document.createElement('canvas'), document.createElement('canvas')];
+  const spareKeys = [-1, -1];
+  let spareAnimal;
+  function fallbackCel(animal, index) {
+    if (animal !== spareAnimal) {
+      spareKeys.fill(-1);
+      spareAnimal = animal;
+    }
+    const slot = index % 2, cell = spareCels[slot];
+    if (spareKeys[slot] === index) return cell;
+    const w = animal.cellWidth, h = animal.cellHeight;
+    outline.width = cell.width = w;
+    outline.height = cell.height = h;
+    const brush = outline.getContext('2d');
+    const t = index * tau / (16 * animal.beat);
+    brush.setTransform(cellDensity, 0, 0, cellDensity, -animal.box[0] * cellDensity, -animal.box[1] * cellDensity);
+    brush.rotate(-bodyTilt(animal, t));
+    animal.paint(brush, t);
+    const c = cell.getContext('2d');
+    c.shadowColor = '#000';
+    c.shadowBlur = 2 * animal.softness * cellDensity;
+    c.shadowOffsetX = w + 1;
+    c.drawImage(outline, -w - 1, 0);
+    c.shadowColor = 'transparent';
+    c.globalCompositeOperation = 'source-in';
+    const shade = c.createLinearGradient(0, h * .10, w * .08, h * .94);
+    shade.addColorStop(0, '#234955');
+    shade.addColorStop(.57, '#173845');
+    shade.addColorStop(1, '#102937');
     c.fillStyle = shade;
     c.fillRect(0, 0, w, h);
-    const soft = document.createElement('canvas');
-    soft.width = w;
-    soft.height = h;
-    const finish = soft.getContext('2d');
-    if (typeof finish.filter === 'string') {
-      finish.filter = 'blur(2.8px)';
-    }
-    if (finish.filter === 'blur(2.8px)') {
-      finish.drawImage(painted, 0, 0);
+    spareKeys[slot] = index;
+    return cell;
+  }
+
+  const poseBuffer = document.createElement('canvas');
+  const mixer = poseBuffer.getContext('2d');
+  let lastVisitor, lastTick = -1, lastReady;
+  function drawCel(animal, index, ready) {
+    const w = animal.cellWidth, h = animal.cellHeight;
+    if (ready) {
+      animal.sheetUsed = true;
+      mixer.drawImage(animal.sheet, (index % 4) * w, Math.floor(index / 4) * h, w, h, 0, 0, w, h);
     } else {
-      // Older mobile WebKit has no Canvas 2D filter. A small, bilinear
-      // pyramid leaves the same out-of-focus edge in the cached cel.
-      const reduced = document.createElement('canvas');
-      reduced.width = Math.ceil(w / 6);
-      reduced.height = Math.ceil(h / 6);
-      const low = reduced.getContext('2d');
-      low.imageSmoothingQuality = 'high';
-      low.drawImage(painted, 0, 0, reduced.width, reduced.height);
-      finish.drawImage(reduced, 0, 0, w, h);
+      mixer.drawImage(fallbackCel(animal, index), 0, 0);
     }
-    cels[frame] = soft;
-    return soft;
+  }
+
+  function nearPose(animal, age) {
+    const tick = Math.floor(age * 30);
+    const ready = Boolean(animal.sheet);
+    if (animal === lastVisitor && tick === lastTick && ready === lastReady) return poseBuffer;
+    if (animal !== lastVisitor) {
+      poseBuffer.width = animal.cellWidth;
+      poseBuffer.height = animal.cellHeight;
+    }
+    lastVisitor = animal;
+    lastReady = ready;
+    lastTick = tick;
+    const phase = (tick / 30 * .83 * animal.beat / tau * 16) % 16;
+    const index = Math.floor(phase), weight = Math.round((phase - index) * 255);
+    // Interpolate premultiplied colours on an isolated surface. Where both
+    // poses cover the body their alpha sums to 255, including mid-stroke.
+    mixer.globalCompositeOperation = 'copy';
+    mixer.globalAlpha = (255 - weight) / 255;
+    drawCel(animal, index, ready);
+    if (weight) {
+      mixer.globalCompositeOperation = 'lighter';
+      mixer.globalAlpha = weight / 255;
+      drawCel(animal, (index + 1) % 16, ready);
+    }
+    return poseBuffer;
   }
 
   let nextVisit = 5.6, visits = 0, previousTime = 0, passing = null;
@@ -290,9 +363,10 @@ const JourneyWildlife = (() => {
       c.clip(JourneyEnvironment.belowSurface(s, surface,
         Math.max(-8, x0 - 2), Math.min(s.width + 8, x0 + width + 2), y0 + height + 2));
     }
-    const frame = Math.floor(age * animal.beat * .83 * 8 / tau) % 8;
-    c.globalAlpha *= animal.opacity;
-    c.drawImage(nearCel(animal, frame), x0, y0, width, height);
+    c.translate(x, y);
+    c.rotate(bodyTilt(animal, age * .83));
+    c.imageSmoothingEnabled = true;
+    c.drawImage(nearPose(animal, age), left * pass.size, top * pass.size, width, height);
     c.restore();
   }
 
