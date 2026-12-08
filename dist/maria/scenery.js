@@ -2,7 +2,7 @@
 const JourneyArt = (() => {
   'use strict';
   const art = {};
-  const names = ['shell', 'flipper', 'wing', 'cloth/swim-cloth', 'cloth/flight-cloth',
+  const names = ['shell', 'flipper-strokes', 'wing', 'cloth/swim-cloth', 'cloth/flight-cloth',
     'hair/swim-base', 'hair/swim-locks', 'hair/flight-base', 'hair/flight-locks'];
   const ready = Promise.all(names.map(name => new Promise((resolve, reject) => {
     const picture = new Image();
@@ -381,7 +381,7 @@ const JourneyArt = (() => {
     drawWing(ctx, p, s.time, true);
     // Position the shell first so the hands overlap its edge while swimming.
     function drawTurtle() {
-      if (!art.shell || !art.flipper) return;
+      if (!art.shell) return;
       ctx.save();
       ctx.translate(p.turtleX, p.turtleY);
       ctx.rotate(turtleAngle(p, s));
@@ -392,11 +392,17 @@ const JourneyArt = (() => {
       const jaw = chewFrame(s.bite);
       ctx.drawImage(jaw && jawlessShell ? jawlessShell : art.shell, 0, 0);
       if (jaw && jaws[jaw - 1]) ctx.drawImage(jaws[jaw - 1], jawBox.x, jawBox.y);
-      // Rotate the flipper about its own shoulder; the shell keeps its dimensions.
-      ctx.translate(238, 109);
-      const paddle = Math.sin(s.time * 4.3) * .32 + .08;
-      ctx.rotate(mix(paddle, .83, p.blend) + p.lift * .36);
-      ctx.drawImage(art.flipper, -238, -109);
+      // The painted shoulder stays in contact with the shell across the
+      // stroke. The pose atlas flexes the flipper farther from its root.
+      const strokes = art['flipper-strokes'];
+      if (strokes) {
+        const paddle = Math.sin(s.time * 4.3) * .32 + .08;
+        const sweep = mix(paddle, .83, p.blend) + p.lift * .36;
+        const frame = Math.round(clamp((sweep+.24)/1.39,0,1)*35);
+        const cellWidth=216, cellHeight=166;
+        ctx.drawImage(strokes,(frame%6)*cellWidth,Math.floor(frame/6)*cellHeight,
+          cellWidth,cellHeight,86,70,cellWidth,cellHeight);
+      }
       ctx.restore();
     }
     if (p.blend < .48) drawTurtle();
